@@ -9,8 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- This package supports only the local Development environment. -->
-    <Content Update="appsettings.Development.json" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Local development settings are never included in the demo deployment. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+
+    <!-- This project is published only as the isolated Demo environment. -->
+    <Content Update="appsettings.Demo.json" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

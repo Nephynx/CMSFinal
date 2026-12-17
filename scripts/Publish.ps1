@@ -1,17 +1,18 @@
-# Development-only publish. Intended for local testing, not public hosting.
+# This project has one supported publish target: the isolated Demo deployment.
 # Run from any directory with: .\scripts\Publish.ps1
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $projectFile = Join-Path $projectRoot "ChurchOrganizationSystem.csproj"
-$outputDirectory = Join-Path $projectRoot "artifacts\publish\Development"
+$outputDirectory = Join-Path $projectRoot "artifacts\publish\Demo"
 
 & dotnet publish $projectFile `
-    --configuration Debug `
+    --configuration Release `
     --output $outputDirectory
 
+
 if ($LASTEXITCODE -ne 0) {
-    throw "Development publish failed."
+    throw "Demo publish failed."
 }
 
-Write-Host "Development publish completed: $outputDirectory"
-Write-Host "Run with ASPNETCORE_ENVIRONMENT=Development and configure ConnectionStrings__DefaultConnection."
+Write-Host "Demo publish completed: $outputDirectory"
+Write-Host "Set ASPNETCORE_ENVIRONMENT=Demo and configure ConnectionStrings__DemoConnection on the demo host."

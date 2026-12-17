@@ -34,7 +34,9 @@
                     @foreach (var account in Model.LoginAccounts)
                     {
                         var isDemoAccount = Model.DemoAccounts.Any(demo => demo.Username == account.Username);
-                        <button type="button" class="demo-account-button" data-login-username="@account.Username"
+                        <button type="button"
+                                class="demo-account-button"
+                                data-login-username="@account.Username"
                                 data-demo-password="@(isDemoAccount ? account.DemoPassword : null)"
                                 aria-label="Fill credentials for @account.Role account">
                             <span class="demo-role">@account.Role</span>
@@ -45,9 +47,7 @@
             }
             else
             {
-                <p class="login-panel-note">
-                    No active accounts are currently available. Please contact the system administrator.
-                </p>
+                <p class="login-panel-note">This uses real accounts, temporary account Administrator: Username: jsaxton Password:DemoPassword@123.</p>
             }
             @if (Model.DemoPassword is not null)
             {
@@ -75,16 +75,13 @@
         <form method="post" autocomplete="on" id="loginForm">
             <div class="mb-3">
                 <label asp-for="Username" class="form-label">Username</label>
-                <input asp-for="Username" id="loginUsername" class="form-control" placeholder="Enter your username"
-                       autocomplete="username" required autofocus />
+                <input asp-for="Username" id="loginUsername" class="form-control" placeholder="Enter your username" autocomplete="username" required autofocus />
             </div>
             <div class="mb-3">
                 <label asp-for="Password" class="form-label">Password</label>
                 <div class="password-field">
-                    <input asp-for="Password" type="password" id="loginPassword" class="form-control"
-                           placeholder="Enter your password" autocomplete="current-password" required />
-                    <button class="password-toggle" type="button" data-toggle-password="#loginPassword"
-                            aria-label="Show password" aria-pressed="false">Show</button>
+                    <input asp-for="Password" type="password" id="loginPassword" class="form-control" placeholder="Enter your password" autocomplete="current-password" required />
+                    <button class="password-toggle" type="button" data-toggle-password="#loginPassword" aria-label="Show password" aria-pressed="false">Show</button>
                 </div>
             </div>
             <div class="form-check mb-3">

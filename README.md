@@ -4,7 +4,7 @@ This project is configured for **Demo publishing only**. The application feature
 
 ## Demo hosting configuration
 
-The Render service is defined in `render.yaml` and deploys the `Supabased` branch using `DockerFile`.
+The Render service is defined in `render.yaml` and deploys the `DevPub` branch using `DockerFile`.
 
 Set these environment variables in the demo hosting service:
 

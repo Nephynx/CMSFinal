@@ -1,4 +1,4 @@
-# Local Development container only. Do not deploy this image to a public host.
+
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
@@ -7,7 +7,7 @@ RUN dotnet restore "ChurchOrganizationSystem.csproj"
 
 COPY . .
 RUN dotnet publish "ChurchOrganizationSystem.csproj" \
-    -c Debug \
+    -c Release \
     -o /app/publish \
     --no-restore \
     /p:UseAppHost=false
@@ -17,7 +17,7 @@ WORKDIR /app
 
 COPY --from=build /app/publish .
 
-ENV ASPNETCORE_ENVIRONMENT=Development
+ENV ASPNETCORE_ENVIRONMENT=Demo
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 
