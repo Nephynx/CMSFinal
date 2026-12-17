@@ -1,0 +1,120 @@
+
+@page
+@model ChurchOrganizationSystem.Pages.Members.IndexModel
+
+@{
+    ViewData["Title"] = "Members";
+}
+
+<div class="page-header">
+    <div class="page-header-copy">
+        <h2>Profiles</h2>
+        <p class="text-muted">Browse and open complete member profiles.</p>
+    </div>
+</div>
+
+@if (TempData["MemberMessage"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+@if (Model.ErrorMessage != null)
+{
+    <div class="alert alert-danger">
+        @Model.ErrorMessage
+    </div>
+}
+else
+{
+    <div class="page-panel">
+        <div class="page-panel-body">
+            <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                <strong>@Model.Members.Count members</strong>
+                <span class="text-muted small">Search and filter the member directory.</span>
+            </div>
+
+            <form method="get" class="data-toolbar">
+                <div class="toolbar-field">
+                    <label for="member-search" class="form-label">Search members</label>
+                    <input id="member-search"
+                           type="text"
+                           name="SearchTerm"
+                           value="@Model.SearchTerm"
+                           class="form-control"
+                           placeholder="Number, name, or contact" />
+                </div>
+
+                <div class="toolbar-field">
+                    <label asp-for="StatusFilter" class="form-label">Membership status</label>
+                    <select asp-for="StatusFilter" class="form-select">
+                        <option value="">All statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+
+                <div class="toolbar-actions">
+                    <button type="submit" class="btn btn-primary">Search</button>
+                    <a asp-page="/Members/Index" class="btn btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+
+            <div class="table-shell">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Member No.</th>
+                            <th>Name</th>
+                            <th>Contact</th>
+                            <th>Type</th>
+                            <th>Email</th>
+                            <th>Date Joined</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in Model.Members)
+                        {
+                            <tr>
+                                <td>@member.MembershipNumber</td>
+                                <td>
+                                    @member.FirstName
+                                    @if (!string.IsNullOrWhiteSpace(member.MiddleName))
+                                    {
+                                        <text> @member.MiddleName</text>
+                                    }
+                                    @member.LastName
+                                </td>
+                                <td>@(member.ContactNumber ?? "—")</td>
+                                <td>@(member.MemberTypeName ?? "—")</td>
+                                <td>@(member.Email ?? "—")</td>
+                                <td>@member.DateJoined.ToString("yyyy-MM-dd")</td>
+                                <td>@member.MembershipStatus</td>
+                                <td>
+                                    <div class="action-group">
+                                        <a asp-page="/Members/Details"
+                                           asp-route-id="@member.MemberId"
+                                           class="btn btn-sm btn-outline-info btn-action">
+                                            View profile
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Members.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>No members found</strong>
+                    Try a different search or register a new member.
+                </div>
+            }
+            </div>
+        </div>
+    </div>
+}

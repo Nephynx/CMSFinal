@@ -1,0 +1,295 @@
+@page
+@model ChurchOrganizationSystem.Pages.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var canManagePeople = User.IsInRole("Admin") || User.IsInRole("Membership Officer");
+    var canManageActivities = User.IsInRole("Admin") || User.IsInRole("Activity Coordinator") || User.IsInRole("Attendance Officer");
+    var canManageEvents = User.IsInRole("Admin") || User.IsInRole("Event Coordinator");
+    var canSeeFinance = User.IsInRole("Admin") || User.IsInRole("Finance Officer");
+    var canSeeReports = canSeeFinance || User.IsInRole("Management");
+    var canSeeFinancialReports = canSeeReports;
+    var canSeeEventReports = User.IsInRole("Admin") || User.IsInRole("Event Coordinator") || User.IsInRole("Management");
+}
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+        <div class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:1px;">Overview</div>
+        <h1>Welcome, @(User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "User")</h1>
+        <p class="text-muted mb-0">
+            @((canManagePeople || canManageActivities || canManageEvents)
+                ? "Choose a section below to manage church operations."
+                : canSeeReports
+                    ? "Review organization reports and published church notices."
+                    : "View published church notices and upcoming activities.")
+        </p>
+    </div>
+</div>
+
+<section class="mb-4" aria-label="Organization summary">
+    <h2 class="h4 mb-3">Organization Summary</h2>
+    <div class="row g-3">
+        <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Members</div><div class="h2 mb-0">@Model.TotalMembers</div><small class="text-success">@Model.ActiveMembers active</small></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Activities Today</div><div class="h2 mb-0">@Model.TodayActivities</div><small class="text-muted">@Model.ActivitiesThisMonth this month</small></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Upcoming Events</div><div class="h2 mb-0">@Model.UpcomingEvents</div><small class="text-muted">@Model.EventParticipants registrations</small></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Attendance Rate</div><div class="h2 mb-2">@Model.AttendanceRate.ToString("0.0")%</div><div class="progress" role="progressbar" aria-label="Attendance rate" aria-valuenow="@Model.AttendanceRate" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bg-success" style="width:@Model.AttendanceRate.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div></div></div>
+        @if (canSeeFinancialReports)
+        {
+            <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Contributions Today</div><div class="h3 mb-0">@Model.TodayContributions.ToString("C2")</div></div></div></div>
+            <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Contributions This Month</div><div class="h3 mb-0">@Model.MonthlyContributions.ToString("C2")</div></div></div></div>
+        }
+    </div>
+</section>
+
+<section class="mb-4" aria-label="Organization charts">
+    <h2 class="h4 mb-3">Organization Trends</h2>
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h6">Members by Group</h3>
+                @foreach (var item in Model.MembersByGroup)
+                {
+                    <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("N0")</strong><div class="chart-track"><div class="chart-bar" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                }
+                @if (Model.MembersByGroup.Count == 0) { <p class="text-muted mb-0">No group data.</p> }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h6">Members by Type</h3>
+                @foreach (var item in Model.MembersByType)
+                {
+                    <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("N0")</strong><div class="chart-track"><div class="chart-bar bg-info" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                }
+                @if (Model.MembersByType.Count == 0) { <p class="text-muted mb-0">No member type data.</p> }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h6">Activities per Month</h3>
+                @foreach (var item in Model.ActivitiesByMonth)
+                {
+                    <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("N0")</strong><div class="chart-track"><div class="chart-bar bg-warning" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                }
+                @if (Model.ActivitiesByMonth.Count == 0) { <p class="text-muted mb-0">No activity data.</p> }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h6">Monthly Attendance Rate</h3>
+                @foreach (var item in Model.AttendanceByMonth)
+                {
+                    <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("0.0")%</strong><div class="chart-track"><div class="chart-bar bg-success" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                }
+                @if (Model.AttendanceByMonth.Count == 0) { <p class="text-muted mb-0">No attendance data.</p> }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h6">Attendance by Activity</h3>
+                @foreach (var item in Model.AttendanceByActivity)
+                {
+                    <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("N0")</strong><div class="chart-track"><div class="chart-bar bg-success" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                }
+                @if (Model.AttendanceByActivity.Count == 0) { <p class="text-muted mb-0">No activity attendance data.</p> }
+            </div></div>
+        </div>
+        @if (canSeeFinancialReports)
+        {
+            <div class="col-lg-6">
+                <div class="card h-100"><div class="card-body">
+                    <h3 class="h6">Contributions by Type</h3>
+                    @foreach (var item in Model.ContributionsByType)
+                    {
+                        <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("C0")</strong><div class="chart-track"><div class="chart-bar bg-success" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                    }
+                    @if (Model.ContributionsByType.Count == 0) { <p class="text-muted mb-0">No contribution data.</p> }
+                </div></div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100"><div class="card-body">
+                    <h3 class="h6">Monthly Contributions</h3>
+                    @foreach (var item in Model.ContributionsByMonth)
+                    {
+                        <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("C0")</strong><div class="chart-track"><div class="chart-bar bg-success" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                    }
+                    @if (Model.ContributionsByMonth.Count == 0) { <p class="text-muted mb-0">No monthly contribution data.</p> }
+                </div></div>
+            </div>
+        }
+        @if (canSeeEventReports)
+        {
+            <div class="col-lg-6">
+                <div class="card h-100"><div class="card-body">
+                    <h3 class="h6">Event Participation</h3>
+                    @foreach (var item in Model.EventParticipation)
+                    {
+                        <div class="chart-row"><span>@item.Label</span><strong>@item.Value.ToString("N0")</strong><div class="chart-track"><div class="chart-bar bg-primary" style="width:@item.WidthPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+                    }
+                    @if (Model.EventParticipation.Count == 0) { <p class="text-muted mb-0">No event participation data.</p> }
+                </div></div>
+            </div>
+        }
+    </div>
+</section>
+
+<section class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h4 mb-0">Upcoming Activities &amp; Events</h2>
+        @if (canManageActivities)
+        {
+            <a asp-page="/Activities/Index" class="btn btn-sm btn-outline-secondary">Activities</a>
+        }
+        @if (canManageEvents)
+        {
+            <a asp-page="/Events/Index" class="btn btn-sm btn-outline-secondary">Events</a>
+        }
+    </div>
+    @if (Model.UpcomingSchedule.Count == 0)
+    {
+        <p class="text-muted">No upcoming activities or events.</p>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th>Type</th><th>Name</th><th>Date</th><th>Location</th></tr></thead><tbody>
+        @foreach (var item in Model.UpcomingSchedule)
+        {
+            <tr><td>@item.Kind</td><td>@item.Title</td><td>@item.StartsAt.ToString("MMM d, yyyy h:mm tt")</td><td>@(item.Location ?? "—")</td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>
+
+<style>
+    .chart-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; margin: .65rem 0; }
+    .chart-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chart-track { grid-column: 1 / -1; height: .45rem; border-radius: 1rem; background: #e9ecef; overflow: hidden; }
+    .chart-bar { height: 100%; background: #25836d; border-radius: inherit; }
+</style>
+
+@if (canManagePeople)
+{
+    <div class="dashboard-section-title">People and membership</div>
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Members/Index">
+                <span class="module-icon module-icon-purple">♙</span>
+                <span class="module-copy"><strong>Members</strong><small>Register members, update profiles, and manage member information.</small><b>Open members <span>→</span></b></span>
+            </a>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Categories/Index">
+                <span class="module-icon module-icon-blue">▦</span>
+                <span class="module-copy"><strong>Categories</strong><small>Organize members into categories and maintain assignments.</small><b>Manage categories <span>→</span></b></span>
+            </a>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Groups/Index">
+                <span class="module-icon module-icon-green">♧</span>
+                <span class="module-copy"><strong>Groups</strong><small>Create groups and connect members to the right teams.</small><b>Manage groups <span>→</span></b></span>
+            </a>
+        </div>
+    </div>
+}
+
+@if (canManageActivities || canManageEvents)
+{
+    <div class="dashboard-section-title">Activities and communication</div>
+}
+else
+{
+    <div class="dashboard-section-title">Public notices</div>
+}
+<div class="row g-3 mb-4">
+    @if (canManageActivities)
+    {
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Activities/Index">
+                <span class="module-icon module-icon-orange">◷</span>
+                <span class="module-copy"><strong>Activities</strong><small>Plan activities and record attendance.</small><b>View activities <span>→</span></b></span>
+            </a>
+        </div>
+    }
+    @if (canManageEvents)
+    {
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Events/Index">
+                <span class="module-icon module-icon-pink">▣</span>
+                <span class="module-copy"><strong>Events</strong><small>Schedule events and manage participants.</small><b>Manage events <span>→</span></b></span>
+            </a>
+        </div>
+    }
+    @if (User.IsInRole("Admin") || User.IsInRole("Management"))
+    {
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Announcements/Index">
+                <span class="module-icon module-icon-yellow">▤</span>
+                <span class="module-copy"><strong>Announcements</strong><small>Write, publish, and manage church notices.</small><b>Manage announcements <span>→</span></b></span>
+            </a>
+        </div>
+}
+    <div class="col-sm-6 col-xl-4">
+        <a class="module-card" asp-page="/Public/Announcements">
+            <span class="module-icon module-icon-blue">◉</span>
+            <span class="module-copy"><strong>Public notices</strong><small>View published announcements and information.</small><b>Read notices <span>→</span></b></span>
+        </a>
+    </div>
+</div>
+
+@if (canSeeReports || canSeeEventReports)
+{
+    <div class="dashboard-section-title">@(canSeeFinance ? "Finance and reports" : "Reports")</div>
+    <div class="row g-3 mb-4">
+    @if (canSeeFinance)
+    {
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Contributions/Index">
+                <span class="module-icon module-icon-green">₱</span>
+                <span class="module-copy"><strong>Contributions</strong><small>Record contributions and review giving history.</small><b>View contributions <span>→</span></b></span>
+            </a>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/ContributionTypes/Index">
+                <span class="module-icon module-icon-purple">≡</span>
+                <span class="module-copy"><strong>Contribution types</strong><small>Manage the types used when recording contributions.</small><b>Manage types <span>→</span></b></span>
+            </a>
+        </div>
+    }
+    @if (canSeeReports)
+    {
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Reports/Index">
+                <span class="module-icon module-icon-orange">▥</span>
+                <span class="module-copy"><strong>Organization reports</strong><small>Review membership, attendance, activity, and finance summaries.</small><b>View reports <span>→</span></b></span>
+            </a>
+        </div>
+    }
+    @if (canSeeEventReports)
+    {
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Reports/Events">
+                <span class="module-icon module-icon-blue">▥</span>
+                <span class="module-copy"><strong>Event reports</strong><small>Review event participation and attendance.</small><b>View event reports <span>→</span></b></span>
+            </a>
+        </div>
+    }
+    </div>
+}
+
+@if (User.IsInRole("Admin"))
+{
+    <div class="dashboard-section-title">Administration</div>
+    <div class="row g-3">
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Account/Users">
+                <span class="module-icon module-icon-purple">♙</span>
+                <span class="module-copy"><strong>User accounts</strong><small>Create accounts and manage system access.</small><b>Manage users <span>→</span></b></span>
+            </a>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <a class="module-card" asp-page="/Audit/Index">
+                <span class="module-icon module-icon-blue">☷</span>
+                <span class="module-copy"><strong>Audit trail</strong><small>Review actions performed in the system.</small><b>View audit trail <span>→</span></b></span>
+            </a>
+        </div>
+    </div>
+}

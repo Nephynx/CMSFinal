@@ -1,0 +1,10 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Notifications";
+    ViewData["ModuleDescription"] = "Review account notices and mark them as read.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Notifications", "/Notifications/Index", "/Notifications")
+    };
+}

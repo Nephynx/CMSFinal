@@ -1,0 +1,10 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Reports";
+    ViewData["ModuleDescription"] = "Review member, activity, attendance, contribution, and event summaries.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Overview", "/Reports/Index", "/Reports"),
+    };
+}

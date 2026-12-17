@@ -1,0 +1,46 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_Layout.cshtml";
+
+    var moduleName = ViewData["ModuleName"] as string ?? "Workspace";
+    var moduleDescription = ViewData["ModuleDescription"] as string ?? "";
+    var tabs = ViewData["ModuleTabs"] as IEnumerable<ModuleLayoutTab> ?? [];
+    var path = Context.Request.Path;
+    var activeTab = tabs
+        .Where(tab => path == tab.Root || path.StartsWithSegments(tab.Root))
+        .OrderByDescending(tab => tab.Root.Length)
+        .FirstOrDefault();
+}
+
+<div class="module-layout">
+    <div class="module-layout-heading">
+        <span class="module-layout-eyebrow">@moduleName.ToUpperInvariant()</span>
+        @if (!string.IsNullOrWhiteSpace(moduleDescription))
+        {
+            <p>@moduleDescription</p>
+        }
+    </div>
+
+    @if (tabs.Any())
+    {
+        <nav class="module-navigation" aria-label="@moduleName navigation">
+            @foreach (var tab in tabs)
+            {
+                var isActive = tab == activeTab;
+                <a asp-page="@tab.Page"
+                   class="module-navigation-link @(isActive ? "active" : "")"
+                   aria-current="@(isActive ? "page" : null)">
+                    @tab.Label
+                </a>
+            }
+        </nav>
+    }
+
+    <div class="module-layout-content">
+        @RenderBody()
+    </div>
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

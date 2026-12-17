@@ -1,0 +1,10 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Administration";
+    ViewData["ModuleDescription"] = "Review recorded system changes and account activity.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Audit Trail", "/Audit/Index", "/Audit")
+    };
+}

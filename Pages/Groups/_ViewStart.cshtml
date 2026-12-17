@@ -1,0 +1,10 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Groups";
+    ViewData["ModuleDescription"] = "Create ministries and teams, then manage member assignments.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Groups", "/Groups/Index", "/Groups")
+    };
+}

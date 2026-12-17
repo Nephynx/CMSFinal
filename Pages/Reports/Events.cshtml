@@ -1,0 +1,67 @@
+@page
+@model ChurchOrganizationSystem.Pages.Reports.EventsModel
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    ViewData["Title"] = "Event Reports";
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Events";
+    ViewData["ModuleDescription"] = "Create events, register participants, and record event attendance.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Events", "/Events/Index", "/Events"),
+        new ModuleLayoutTab("Create Event", "/Events/Create", "/Events/Create"),
+        new ModuleLayoutTab("Event Reports", "/Reports/Events", "/Reports/Events")
+    };
+}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div><h1>Event Reports</h1><p class="text-muted mb-0">Event participation and attendance summary.</p></div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary" onclick="window.print()">Print / Save PDF</button>
+    </div>
+</div>
+<form method="get" class="row g-2 align-items-end mb-4">
+    <div class="col-sm-4"><label asp-for="From" class="form-label">From</label><input asp-for="From" type="date" class="form-control" /></div>
+    <div class="col-sm-4"><label asp-for="To" class="form-label">To</label><input asp-for="To" type="date" class="form-control" /></div>
+    <div class="col-sm-4 d-flex gap-2"><button class="btn btn-primary">Filter</button><a asp-page="Events" class="btn btn-outline-secondary">Clear</a></div>
+</form>
+<div asp-validation-summary="All" class="text-danger mb-3"></div>
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Total Events</div><h2>@Model.TotalEvents</h2></div></div></div>
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Scheduled</div><h2>@Model.ScheduledEvents</h2></div></div></div>
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Completed</div><h2>@Model.CompletedEvents</h2></div></div></div>
+    <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Cancelled</div><h2>@Model.CancelledEvents</h2></div></div></div>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Non-cancelled registrations</div><h3>@Model.TotalRegistrations</h3></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Present / Absent</div><h3>@Model.PresentCount / @Model.AbsentCount</h3></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">Attendance Rate</div><h3>@Model.AttendanceRate.ToString("0.0")%</h3><small class="text-muted">Present ÷ (Present + Absent)</small></div></div></div>
+</div>
+<div class="table-responsive">
+<table class="table table-striped table-hover align-middle">
+    <thead><tr><th>Event</th><th>Date</th><th>Status</th><th>Registered</th><th>Present</th><th>Absent</th><th>Cancelled</th><th>Attendance</th></tr></thead>
+    <tbody>
+    @if (Model.Events.Count == 0)
+    {
+        <tr><td colspan="8" class="text-center text-muted py-4">No events found for this date range.</td></tr>
+    }
+    else
+    {
+        @foreach (var item in Model.Events)
+        {
+            <tr>
+                <td><a asp-page="/Events/Details" asp-route-id="@item.EventId">@item.Title</a></td>
+                <td>@item.StartDateTime.ToString("MM/dd/yyyy")</td>
+                <td>@item.Status</td><td>@item.Registered</td><td>@item.Present</td><td>@item.Absent</td><td>@item.Cancelled</td>
+                <td>@item.AttendanceRate.ToString("0.0")%</td>
+            </tr>
+        }
+    }
+    </tbody>
+</table>
+</div>
+<style>
+@@media print {
+    nav, footer, form, .btn { display: none !important; }
+    .container { max-width: 100% !important; }
+}
+</style>

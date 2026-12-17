@@ -1,0 +1,12 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Contributions";
+    ViewData["ModuleDescription"] = "Record contributions, manage receipts, and review financial history.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Contributions", "/Contributions/Index", "/Contributions"),
+        new ModuleLayoutTab("Add Contribution", "/Contributions/Create", "/Contributions/Create"),
+        new ModuleLayoutTab("Contribution Types", "/ContributionTypes/Index", "/ContributionTypes")
+    };
+}
