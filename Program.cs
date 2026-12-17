@@ -9,24 +9,15 @@ using ChurchOrganizationSystem.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Demo is an isolated deployment and must provide its own database connection.
-// Override the normal connection name so the rest of the app uses one setting.
-if (builder.Environment.IsEnvironment("Demo"))
-{
-    var demoConnectionString = builder.Configuration.GetConnectionString("DemoConnection");
-    if (string.IsNullOrWhiteSpace(demoConnectionString))
-    {
-        throw new InvalidOperationException(
-            "ConnectionStrings:DemoConnection must be configured in the Demo environment.");
-    }
+var defaultConnectionString =
+    builder.Configuration.GetConnectionString("DefaultConnection");
 
-    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-    {
-        ["ConnectionStrings:DefaultConnection"] = demoConnectionString
-    });
+if (string.IsNullOrWhiteSpace(defaultConnectionString))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection must be configured.");
 }
 
-// Require sign-in by default, then grant page-specific roles where needed.
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");

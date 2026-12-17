@@ -1,3 +1,4 @@
+
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -28,8 +29,10 @@ public class LoginModel : PageModel
     [BindProperty] public string Username { get; set; } = "";
     [BindProperty] public string Password { get; set; } = "";
     [BindProperty] public bool RememberMe { get; set; }
+
     public string? ErrorMessage { get; set; }
     public string? DemoPassword { get; set; }
+
     public List<DemoAccountInfo> DemoAccounts { get; set; } = [];
     public List<LoginAccountInfo> LoginAccounts { get; set; } = [];
 
@@ -58,26 +61,36 @@ public class LoginModel : PageModel
         new() { Username = "demo.management", FullName = "Demo Management", Role = "Management" }
     ];
 
-    public static bool IsBuiltInDemoAccount(string username) =>
-        BuiltInDemoAccounts.Any(account =>
-            string.Equals(account.Username, username, StringComparison.OrdinalIgnoreCase));
+    private bool DemoAccountsEnabled =>
+        _environment.IsDevelopment()
+        || _configuration.GetValue<bool>("DemoAccounts:Enabled");
+
+    private string ConnectionString =>
+        _configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException(
+            "ConnectionStrings:DefaultConnection was not found.");
+
+    private bool HasConnectionString =>
+        !string.IsNullOrWhiteSpace(
+            _configuration.GetConnectionString("DefaultConnection"));
 
     public async Task<IActionResult> OnGetAsync()
     {
         if (User.Identity?.IsAuthenticated == true)
-        {
             return RedirectToPage("/Index");
-        }
+
         if (!HasConnectionString)
         {
             ErrorMessage = "Sign-in is temporarily unavailable. Please try again later.";
             return Page();
         }
-        if (await UserCountAsync() == 0 && !IsDemoDeployment)
-            return RedirectToPage("/Account/SetupAdmin");
 
         await LoadDemoAccountsAsync();
         await LoadActiveLoginAccountsAsync();
+
+        if (await UserCountAsync() == 0)
+            return RedirectToPage("/Account/SetupAdmin");
+
         return Page();
     }
 
@@ -91,8 +104,11 @@ public class LoginModel : PageModel
 
         await LoadDemoAccountsAsync();
         await LoadActiveLoginAccountsAsync();
+
         Username = Username.Trim();
-        if (string.IsNullOrWhiteSpace(Username) || string.IsNullOrWhiteSpace(Password))
+
+        if (string.IsNullOrWhiteSpace(Username)
+            || string.IsNullOrWhiteSpace(Password))
         {
             ErrorMessage = "Enter both username and password.";
             return Page();
@@ -100,12 +116,18 @@ public class LoginModel : PageModel
 
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
+
         const string sql = """
-            SELECT user_id, username, full_name, password_hash, role, security_stamp, is_active
-            FROM users WHERE username = @username LIMIT 1;
+            SELECT user_id, username, full_name, password_hash,
+                   role, security_stamp, is_active
+            FROM users
+            WHERE username = @username
+            LIMIT 1;
             """;
+
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@username", Username);
+
         await using var reader = await command.ExecuteReaderAsync();
 
         if (!await reader.ReadAsync() || !reader.GetBoolean("is_active"))
@@ -117,14 +139,20 @@ public class LoginModel : PageModel
         var userId = reader.GetInt32("user_id");
         var username = reader.GetString("username");
         var fullName = reader.IsDBNull(reader.GetOrdinal("full_name"))
-            ? username : reader.GetString("full_name");
+            ? username
+            : reader.GetString("full_name");
+
         var hash = reader.GetString("password_hash");
         var role = reader.GetString("role");
         var securityStamp = reader.GetString("security_stamp");
+
         await reader.DisposeAsync();
 
         var hasher = new PasswordHasher<LoginModel>();
-        var verification = hasher.VerifyHashedPassword(this, hash, Password);
+
+        var verification = hasher.VerifyHashedPassword(
+            this, hash, Password);
+
         if (verification == PasswordVerificationResult.Failed)
         {
             ErrorMessage = "Invalid username or password.";
@@ -139,7 +167,11 @@ public class LoginModel : PageModel
             new(ClaimTypes.Role, role),
             new("SecurityStamp", securityStamp)
         };
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+
+        var identity = new ClaimsIdentity(
+            claims,
+            CookieAuthenticationDefaults.AuthenticationScheme);
+
         var authProperties = new AuthenticationProperties
         {
             IsPersistent = RememberMe,
@@ -147,147 +179,188 @@ public class LoginModel : PageModel
         };
 
         if (RememberMe)
-        {
             authProperties.ExpiresUtc = DateTimeOffset.UtcNow.AddDays(14);
-        }
 
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(identity),
             authProperties);
 
-        await _audit.WriteAsync("Account", "Login", $"User '{username}' logged in.");
+        await _audit.WriteAsync(
+            "Account",
+            "Login",
+            $"User '{username}' logged in.");
+
         return RedirectToPage("/Index");
     }
 
     private async Task LoadDemoAccountsAsync()
     {
-        var isDevelopment = _environment.IsDevelopment();
-        var demoAccountsEnabled = isDevelopment || IsDemoDeployment;
-
-        if (!demoAccountsEnabled || (isDevelopment && await UserCountAsync() == 0))
+        if (!DemoAccountsEnabled)
             return;
 
-        var configuredDemoPassword = _configuration["DemoAccounts:Password"];
-        if (isDevelopment && string.IsNullOrWhiteSpace(configuredDemoPassword))
+        var configuredPassword = _configuration["DemoAccounts:Password"];
+
+        if (string.IsNullOrWhiteSpace(configuredPassword))
         {
-            return;
+            throw new InvalidOperationException(
+                "DemoAccounts:Password must be configured when demo accounts are enabled.");
         }
 
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
 
-        const string sql = """
-            INSERT INTO users
-                (username, full_name, password_hash, role, is_active, created_at)
-            VALUES
-                (@username, @fullName, @passwordHash, @role, TRUE, CURRENT_TIMESTAMP)
-            ON CONFLICT (username) DO NOTHING;
-            """;
+        await using var transaction =
+            await connection.BeginTransactionAsync();
 
         var hasher = new PasswordHasher<LoginModel>();
+
         foreach (var account in BuiltInDemoAccounts)
         {
-            var demoPassword = isDevelopment
-                ? configuredDemoPassword!
-                : RoleDemoPassword(account.Role);
-            var passwordHash = hasher.HashPassword(this, demoPassword);
-            await using var command = new NpgsqlCommand(sql, connection, transaction);
-            command.Parameters.AddWithValue("@username", account.Username);
-            command.Parameters.AddWithValue("@fullName", account.FullName);
-            command.Parameters.AddWithValue("@passwordHash", passwordHash);
-            command.Parameters.AddWithValue("@role", account.Role);
-            await command.ExecuteNonQueryAsync();
+            var passwordHash = hasher.HashPassword(
+                this, configuredPassword);
 
-            if (!isDevelopment)
+            const string insertSql = """
+                INSERT INTO users
+                    (username, full_name, password_hash, role,
+                     security_stamp, is_active, created_at)
+                VALUES
+                    (@username, @fullName, @passwordHash, @role,
+                     @securityStamp, TRUE, CURRENT_TIMESTAMP)
+                ON CONFLICT (username)
+                DO UPDATE SET
+                    full_name = EXCLUDED.full_name,
+                    role = EXCLUDED.role,
+                    is_active = TRUE,
+                    security_stamp = CASE
+                        WHEN users.is_active IS DISTINCT FROM TRUE
+                          OR users.role IS DISTINCT FROM EXCLUDED.role
+                        THEN @securityStamp
+                        ELSE users.security_stamp
+                    END;
+                """;
+
+            var newSecurityStamp = Guid.NewGuid().ToString("N");
+
+            await using (var insertCommand =
+                new NpgsqlCommand(insertSql, connection, transaction))
             {
-                await using var lookup = new NpgsqlCommand(
-                    "SELECT password_hash FROM users WHERE username = @username LIMIT 1;",
-                    connection,
-                    transaction);
-                lookup.Parameters.AddWithValue("@username", account.Username);
-                var existingHash = (string?)await lookup.ExecuteScalarAsync();
-                if (existingHash is not null
-                    && hasher.VerifyHashedPassword(this, existingHash, demoPassword)
-                        == PasswordVerificationResult.Failed)
-                {
-                    await using var update = new NpgsqlCommand(
-                        "UPDATE users SET password_hash = @passwordHash, security_stamp = @securityStamp WHERE username = @username;",
-                        connection,
-                        transaction);
-                    update.Parameters.AddWithValue("@passwordHash", passwordHash);
-                    update.Parameters.AddWithValue("@securityStamp", Guid.NewGuid().ToString("N"));
-                    update.Parameters.AddWithValue("@username", account.Username);
-                    await update.ExecuteNonQueryAsync();
-                }
+                insertCommand.Parameters.AddWithValue(
+                    "@username", account.Username);
+                insertCommand.Parameters.AddWithValue(
+                    "@fullName", account.FullName);
+                insertCommand.Parameters.AddWithValue(
+                    "@passwordHash", passwordHash);
+                insertCommand.Parameters.AddWithValue(
+                    "@role", account.Role);
+                insertCommand.Parameters.AddWithValue(
+                    "@securityStamp", newSecurityStamp);
+
+                await insertCommand.ExecuteNonQueryAsync();
+            }
+
+            // Preserve the existing password if it already matches.
+            // Reset it only when it differs from the configured demo password.
+            const string lookupSql = """
+                SELECT password_hash
+                FROM users
+                WHERE username = @username;
+                """;
+
+            string? existingHash;
+
+            await using (var lookupCommand =
+                new NpgsqlCommand(lookupSql, connection, transaction))
+            {
+                lookupCommand.Parameters.AddWithValue(
+                    "@username", account.Username);
+
+                existingHash = (string?)await lookupCommand.ExecuteScalarAsync();
+            }
+
+            var passwordIsValid = existingHash is not null
+                && hasher.VerifyHashedPassword(
+                    this, existingHash, configuredPassword)
+                    != PasswordVerificationResult.Failed;
+
+            if (!passwordIsValid)
+            {
+                const string updateSql = """
+                    UPDATE users
+                    SET password_hash = @passwordHash,
+                        security_stamp = @securityStamp
+                    WHERE username = @username;
+                    """;
+
+                await using var updateCommand =
+                    new NpgsqlCommand(updateSql, connection, transaction);
+
+                updateCommand.Parameters.AddWithValue(
+                    "@passwordHash", passwordHash);
+                updateCommand.Parameters.AddWithValue(
+                    "@securityStamp", Guid.NewGuid().ToString("N"));
+                updateCommand.Parameters.AddWithValue(
+                    "@username", account.Username);
+
+                await updateCommand.ExecuteNonQueryAsync();
             }
         }
 
         await transaction.CommitAsync();
+
         DemoAccounts = BuiltInDemoAccounts.ToList();
-        if (_environment.IsDevelopment())
-        {
-            DemoPassword = configuredDemoPassword;
-        }
+        DemoPassword = configuredPassword;
     }
 
     private async Task LoadActiveLoginAccountsAsync()
     {
         LoginAccounts.Clear();
 
-        // Only show account shortcuts on a developer machine or isolated demo.
-        // Production usernames should not be enumerable from the public login page.
-        if (!_environment.IsDevelopment() && !IsDemoDeployment)
+        if (!DemoAccountsEnabled)
             return;
 
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
+
         const string sql = """
             SELECT username, role
             FROM users
             WHERE is_active = TRUE
             ORDER BY username;
             """;
+
         await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
+
         while (await reader.ReadAsync())
         {
             var username = reader.GetString("username");
+
             var demoAccount = DemoAccounts.FirstOrDefault(
-                account => account.Username == username);
+                account => string.Equals(
+                    account.Username,
+                    username,
+                    StringComparison.OrdinalIgnoreCase));
+
             LoginAccounts.Add(new LoginAccountInfo
             {
                 Username = username,
                 Role = reader.GetString("role"),
                 DemoPassword = demoAccount is null
                     ? null
-                    : DemoPassword ?? RoleDemoPassword(demoAccount.Role)
+                    : DemoPassword
             });
         }
     }
-
-    private static string RoleDemoPassword(string role)
-    {
-        var roleName = new string(role.Where(char.IsLetterOrDigit).ToArray());
-        return $"DemoPassword@{roleName}1";
-    }
-
-    private bool IsDemoDeployment =>
-        _environment.IsEnvironment("Demo")
-        && _configuration.GetValue<bool>("DemoAccounts:Enabled");
-
-    private string ConnectionString => _configuration.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException("DefaultConnection was not found.");
-
-    private bool HasConnectionString =>
-        !string.IsNullOrWhiteSpace(_configuration.GetConnectionString("DefaultConnection"));
 
     private async Task<int> UserCountAsync()
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT COUNT(*) FROM users;", connection);
+
+        await using var command =
+            new NpgsqlCommand("SELECT COUNT(*) FROM users;", connection);
+
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 }
