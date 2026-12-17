@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: se-cms-project
+    runtime: docker
+    branch: supabase-migration
+    dockerfilePath: ./DockerFile
+    healthCheckPath: /Account/Login
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Demo
+      - key: ConnectionStrings__DemoConnection
+        sync: false

@@ -15,18 +15,19 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            const selector = button.getAttribute('data-toggle-password');
-            const input = document.querySelector(selector);
-            if (!input) return;
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-toggle-password]');
+        if (!button) return;
 
-            const showing = input.type === 'text';
-            input.type = showing ? 'password' : 'text';
-            button.textContent = showing ? 'Show' : 'Hide';
-            button.setAttribute('aria-pressed', String(!showing));
-            button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
-        });
+        const selector = button.getAttribute('data-toggle-password');
+        const input = document.querySelector(selector);
+        if (!input) return;
+
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        button.textContent = showing ? 'Show' : 'Hide';
+        button.setAttribute('aria-pressed', String(!showing));
+        button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
     });
 
     const pageContent = document.querySelector('[data-page-content]');
