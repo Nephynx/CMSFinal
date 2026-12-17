@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Notifications;
 
@@ -33,7 +33,7 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string unreadSql = """
@@ -41,7 +41,7 @@ public class IndexModel : PageModel
             FROM notifications
             WHERE user_id = @userId AND is_read = 0;
             """;
-        await using (var unreadCommand = new MySqlCommand(unreadSql, connection))
+        await using (var unreadCommand = new NpgsqlCommand(unreadSql, connection))
         {
             unreadCommand.Parameters.AddWithValue("@userId", CurrentUserId);
             UnreadCount = Convert.ToInt32(await unreadCommand.ExecuteScalarAsync());
@@ -54,7 +54,7 @@ public class IndexModel : PageModel
             ORDER BY created_at DESC, notification_id DESC
             LIMIT 100;
             """;
-        await using var command = new MySqlCommand(notificationsSql, connection);
+        await using var command = new NpgsqlCommand(notificationsSql, connection);
         command.Parameters.AddWithValue("@userId", CurrentUserId);
         await using var reader = await command.ExecuteReaderAsync();
 
@@ -73,15 +73,15 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostMarkReadAsync(long id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
             UPDATE notifications
-            SET is_read = 1
+            SET is_read = TRUE
             WHERE notification_id = @id AND user_id = @userId;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         command.Parameters.AddWithValue("@userId", CurrentUserId);
         await command.ExecuteNonQueryAsync();
@@ -91,15 +91,15 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostMarkAllReadAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
             UPDATE notifications
-            SET is_read = 1
+            SET is_read = TRUE
             WHERE user_id = @userId AND is_read = 0;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@userId", CurrentUserId);
         await command.ExecuteNonQueryAsync();
 

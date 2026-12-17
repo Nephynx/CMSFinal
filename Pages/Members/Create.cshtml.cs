@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 using System.Text.Json;
 using ChurchOrganizationSystem.Pages;
@@ -120,7 +120,7 @@ public class CreateModel : PageModel
                     "Database connection is not configured.");
 
             await using var connection =
-                new MySqlConnection(connectionString);
+                new NpgsqlConnection(connectionString);
 
             await connection.OpenAsync();
 
@@ -131,7 +131,7 @@ public class CreateModel : PageModel
                 """;
 
             await using var existsCommand =
-                new MySqlCommand(existsSql, connection);
+                new NpgsqlCommand(existsSql, connection);
             existsCommand.Parameters.AddWithValue("@number", Member.MembershipNumber);
 
             if (Convert.ToInt64(await existsCommand.ExecuteScalarAsync()) > 0)
@@ -171,10 +171,11 @@ public class CreateModel : PageModel
                     @memberTypeId,
                     @dateJoined,
                     @status
-                );
+                )
+                RETURNING member_id;
                 """;
 
-            await using var command = new MySqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
 
             command.Parameters.AddWithValue("@number",
                 Member.MembershipNumber);
@@ -207,12 +208,12 @@ public class CreateModel : PageModel
             command.Parameters.AddWithValue("@status",
                 Member.MembershipStatus);
 
-            await command.ExecuteNonQueryAsync();
+            var memberId = Convert.ToInt32(await command.ExecuteScalarAsync());
             await _audit.WriteAsync(
                 "Members",
                 "Create",
                 $"Created member '{Member.MembershipNumber}'.",
-                command.LastInsertedId.ToString(),
+                memberId.ToString(),
                 null,
                 JsonSerializer.Serialize(new
                 {
@@ -235,13 +236,13 @@ public class CreateModel : PageModel
 
             return RedirectToPage("/Members/Index");
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             MemberTypes = await LoadMemberTypesAsync();
             ErrorMessage = "That number was just used. Please reload the page for the next available number.";
             return Page();
         }
-        catch (MySqlException)
+        catch (PostgresException)
         {
             MemberTypes = await LoadMemberTypesAsync();
             ErrorMessage =
@@ -256,14 +257,14 @@ public class CreateModel : PageModel
             _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Database connection is not configured.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         return await GetNextMembershipNumberAsync(connection);
     }
 
-    private static async Task<int> GetNextMembershipNumberAsync(MySqlConnection connection)
+    private static async Task<int> GetNextMembershipNumberAsync(NpgsqlConnection connection)
     {
-        await using var command = new MySqlCommand(
+        await using var command = new NpgsqlCommand(
             "SELECT membership_number FROM members;", connection);
         await using var reader = await command.ExecuteReaderAsync();
 
@@ -287,10 +288,10 @@ public class CreateModel : PageModel
         var items = new List<SelectListItem>();
         string connectionString = _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Database connection is not configured.");
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        const string sql = "SELECT member_type_id, type_name FROM member_types WHERE is_active=1 ORDER BY type_name;";
-        await using var command = new MySqlCommand(sql, connection);
+        const string sql = "SELECT member_type_id, type_name FROM member_types WHERE is_active=TRUE ORDER BY type_name;";
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             items.Add(new SelectListItem(reader.GetString("type_name"), reader.GetInt32("member_type_id").ToString()));

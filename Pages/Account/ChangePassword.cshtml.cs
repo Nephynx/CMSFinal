@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Account;
@@ -43,11 +43,11 @@ public class ChangePasswordModel : PageModel
 
         string connectionString = _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("DefaultConnection was not found.");
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
-        const string selectSql = "SELECT password_hash FROM users WHERE user_id=@id AND is_active=1;";
-        await using var select = new MySqlCommand(selectSql, connection);
+        const string selectSql = "SELECT password_hash FROM users WHERE user_id=@id AND is_active=TRUE;";
+        await using var select = new NpgsqlCommand(selectSql, connection);
         select.Parameters.AddWithValue("@id", userId);
         var storedHash = Convert.ToString(await select.ExecuteScalarAsync());
         if (string.IsNullOrEmpty(storedHash))
@@ -64,9 +64,9 @@ public class ChangePasswordModel : PageModel
         const string updateSql = """
             UPDATE users
             SET password_hash = @hash, security_stamp = @securityStamp
-            WHERE user_id = @id AND is_active = 1;
+            WHERE user_id = @id AND is_active = TRUE;
             """;
-        await using var update = new MySqlCommand(updateSql, connection);
+        await using var update = new NpgsqlCommand(updateSql, connection);
         update.Parameters.AddWithValue("@hash", newHash);
         update.Parameters.AddWithValue("@securityStamp", Guid.NewGuid().ToString("N"));
         update.Parameters.AddWithValue("@id", userId);

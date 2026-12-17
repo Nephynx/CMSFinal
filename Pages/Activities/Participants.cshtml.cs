@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
+using NpgsqlTypes;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Activities;
@@ -44,7 +45,7 @@ public class ParticipantsModel : PageModel
 
     public async Task<IActionResult> OnPostAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         var previousParticipants = new List<object>();
@@ -52,7 +53,7 @@ public class ParticipantsModel : PageModel
         try
         {
             string? status;
-            await using (var check = new MySqlCommand(
+            await using (var check = new NpgsqlCommand(
                 "SELECT title, status FROM church_activities WHERE activity_id=@id FOR UPDATE;",
                 connection, transaction))
             {
@@ -71,7 +72,7 @@ public class ParticipantsModel : PageModel
             }
 
             var validIds = new HashSet<int>();
-            await using (var command = new MySqlCommand(
+            await using (var command = new NpgsqlCommand(
                 "SELECT member_id FROM members WHERE membership_status='Active';", connection, transaction))
             await using (var reader = await command.ExecuteReaderAsync())
             {
@@ -86,7 +87,7 @@ public class ParticipantsModel : PageModel
                 return RedirectToPage(new { id });
             }
 
-            await using (var read = new MySqlCommand(
+            await using (var read = new NpgsqlCommand(
                 "SELECT member_id, status FROM activity_participants WHERE activity_id=@id ORDER BY member_id;",
                 connection, transaction))
             {
@@ -102,7 +103,7 @@ public class ParticipantsModel : PageModel
                 }
             }
 
-            await using (var cancel = new MySqlCommand(
+            await using (var cancel = new NpgsqlCommand(
                 "UPDATE activity_participants SET status='Cancelled' WHERE activity_id=@id;", connection, transaction))
             {
                 cancel.Parameters.AddWithValue("@id", id);
@@ -112,12 +113,12 @@ public class ParticipantsModel : PageModel
             const string upsertSql = """
                 INSERT INTO activity_participants (activity_id, member_id, status)
                 VALUES (@activityId, @memberId, 'Registered')
-                ON DUPLICATE KEY UPDATE status='Registered';
+                ON CONFLICT (activity_id, member_id) DO UPDATE SET status='Registered';
                 """;
-            await using (var upsert = new MySqlCommand(upsertSql, connection, transaction))
+            await using (var upsert = new NpgsqlCommand(upsertSql, connection, transaction))
             {
-                upsert.Parameters.Add("@activityId", MySqlDbType.Int32).Value = id;
-                var memberParameter = upsert.Parameters.Add("@memberId", MySqlDbType.Int32);
+                upsert.Parameters.Add("@activityId", NpgsqlDbType.Integer).Value = id;
+                var memberParameter = upsert.Parameters.Add("@memberId", NpgsqlDbType.Integer);
                 foreach (var memberId in SelectedMemberIds)
                 {
                     memberParameter.Value = memberId;
@@ -152,10 +153,10 @@ public class ParticipantsModel : PageModel
     private async Task<bool> LoadAsync(int id)
     {
         ActivityId = id;
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string activitySql = "SELECT title, status FROM church_activities WHERE activity_id=@id;";
-        await using (var command = new MySqlCommand(activitySql, connection))
+        await using (var command = new NpgsqlCommand(activitySql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
             await using var reader = await command.ExecuteReaderAsync();
@@ -168,14 +169,14 @@ public class ParticipantsModel : PageModel
         const string membersSql = """
             SELECT m.member_id, m.membership_number,
                    CONCAT_WS(' ', m.first_name, m.middle_name, m.last_name) AS full_name,
-                   COALESCE(p.status='Registered', 0) AS is_registered
+                   COALESCE(p.status='Registered', FALSE) AS is_registered
             FROM members m
             LEFT JOIN activity_participants p
                 ON p.member_id=m.member_id AND p.activity_id=@id
             WHERE m.membership_status='Active' OR p.status='Registered'
             ORDER BY m.last_name, m.first_name;
             """;
-        await using var membersCommand = new MySqlCommand(membersSql, connection);
+        await using var membersCommand = new NpgsqlCommand(membersSql, connection);
         membersCommand.Parameters.AddWithValue("@id", id);
         await using var membersReader = await membersCommand.ExecuteReaderAsync();
         while (await membersReader.ReadAsync())

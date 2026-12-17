@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Categories;
 
@@ -63,7 +63,7 @@ public class IndexModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         Categories.Clear();
@@ -74,7 +74,7 @@ public class IndexModel : PageModel
             ORDER BY category_name;
             """;
 
-        await using (var command = new MySqlCommand(categoriesSql, connection))
+        await using (var command = new NpgsqlCommand(categoriesSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -110,7 +110,7 @@ public class IndexModel : PageModel
             WHERE category_id = @categoryId;
             """;
 
-        await using (var command = new MySqlCommand(assignedSql, connection))
+        await using (var command = new NpgsqlCommand(assignedSql, connection))
         {
             command.Parameters.AddWithValue(
                 "@categoryId", selectedCategoryId);
@@ -130,7 +130,7 @@ public class IndexModel : PageModel
             ORDER BY last_name, first_name, membership_number;
             """;
 
-        await using (var command = new MySqlCommand(membersSql, connection))
+        await using (var command = new NpgsqlCommand(membersSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -178,30 +178,30 @@ public class IndexModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
             INSERT INTO member_categories (category_name, description)
-            VALUES (@name, @description);
+            VALUES (@name, @description)
+            RETURNING category_id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@name", name);
         command.Parameters.AddWithValue(
             "@description", (object?)description ?? DBNull.Value);
 
         try
         {
-            await command.ExecuteNonQueryAsync();
-            int newCategoryId = checked((int)command.LastInsertedId);
+            int newCategoryId = Convert.ToInt32(await command.ExecuteScalarAsync());
 
             TempData["CategoryMessage"] = "Category created successfully.";
 
             return RedirectToPage("/Categories/Index",
                 new { categoryId = newCategoryId });
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             TempData["CategoryError"] =
                 "That category name already exists.";
@@ -218,7 +218,7 @@ public class IndexModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string categorySql = """
@@ -228,7 +228,7 @@ public class IndexModel : PageModel
             """;
 
         await using (var checkCommand =
-            new MySqlCommand(categorySql, connection))
+            new NpgsqlCommand(categorySql, connection))
         {
             checkCommand.Parameters.AddWithValue("@categoryId", categoryId);
 
@@ -247,7 +247,7 @@ public class IndexModel : PageModel
                 """;
 
             await using (var deleteCommand =
-                new MySqlCommand(deleteSql, connection, transaction))
+                new NpgsqlCommand(deleteSql, connection, transaction))
             {
                 deleteCommand.Parameters.AddWithValue(
                     "@categoryId", categoryId);
@@ -269,7 +269,7 @@ public class IndexModel : PageModel
                 (SelectedMemberIds ?? new List<int>()).Distinct())
             {
                 await using var insertCommand =
-                    new MySqlCommand(insertSql, connection, transaction);
+                    new NpgsqlCommand(insertSql, connection, transaction);
 
                 insertCommand.Parameters.AddWithValue("@memberId", memberId);
                 insertCommand.Parameters.AddWithValue("@categoryId", categoryId);

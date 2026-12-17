@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Events;
@@ -56,7 +56,7 @@ public class DetailsModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string eventSql = """
@@ -71,7 +71,7 @@ public class DetailsModel : PageModel
             GROUP BY e.event_id;
             """;
 
-        await using (var command = new MySqlCommand(eventSql, connection))
+        await using (var command = new NpgsqlCommand(eventSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -112,7 +112,7 @@ public class DetailsModel : PageModel
             ORDER BY m.last_name, m.first_name;
             """;
 
-        await using (var command = new MySqlCommand(participantsSql, connection))
+        await using (var command = new NpgsqlCommand(participantsSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -146,7 +146,7 @@ public class DetailsModel : PageModel
             ORDER BY m.last_name, m.first_name;
             """;
 
-        await using (var command = new MySqlCommand(membersSql, connection))
+        await using (var command = new NpgsqlCommand(membersSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -173,7 +173,7 @@ public class DetailsModel : PageModel
             return RedirectToPage(new { id });
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         object? previousParticipant = null;
@@ -182,7 +182,7 @@ public class DetailsModel : PageModel
             int? capacity;
             bool registrationOpen;
             string? eventStatus;
-            await using (var eventCommand = new MySqlCommand(
+            await using (var eventCommand = new NpgsqlCommand(
                 "SELECT status, registration_open, capacity FROM church_events WHERE event_id=@id FOR UPDATE;",
                 connection, transaction))
             {
@@ -201,7 +201,7 @@ public class DetailsModel : PageModel
                 return RedirectToPage(new { id });
             }
 
-            await using (var memberCommand = new MySqlCommand(
+            await using (var memberCommand = new NpgsqlCommand(
                 "SELECT membership_status FROM members WHERE member_id=@memberId;", connection, transaction))
             {
                 memberCommand.Parameters.AddWithValue("@memberId", SelectedMemberId);
@@ -214,7 +214,7 @@ public class DetailsModel : PageModel
                 }
             }
 
-            await using (var duplicateCommand = new MySqlCommand(
+            await using (var duplicateCommand = new NpgsqlCommand(
                 "SELECT COUNT(*) FROM event_participants WHERE event_id=@id AND member_id=@memberId AND attendance_status <> 'Cancelled';",
                 connection, transaction))
             {
@@ -228,7 +228,7 @@ public class DetailsModel : PageModel
                 }
             }
 
-            await using (var previous = new MySqlCommand(
+            await using (var previous = new NpgsqlCommand(
                 "SELECT attendance_status, registered_at FROM event_participants WHERE event_id=@id AND member_id=@memberId;",
                 connection, transaction))
             {
@@ -248,7 +248,7 @@ public class DetailsModel : PageModel
 
             if (capacity.HasValue)
             {
-                await using var countCommand = new MySqlCommand(
+                await using var countCommand = new NpgsqlCommand(
                     "SELECT COUNT(*) FROM event_participants WHERE event_id=@id AND attendance_status <> 'Cancelled';",
                     connection, transaction);
                 countCommand.Parameters.AddWithValue("@id", id);
@@ -263,9 +263,9 @@ public class DetailsModel : PageModel
             const string sql = """
                 INSERT INTO event_participants (event_id, member_id, attendance_status)
                 VALUES (@eventId, @memberId, 'Registered')
-                ON DUPLICATE KEY UPDATE attendance_status='Registered';
+                ON CONFLICT (event_id, member_id) DO UPDATE SET attendance_status='Registered';
                 """;
-            await using var command = new MySqlCommand(sql, connection, transaction);
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
             command.Parameters.AddWithValue("@eventId", id);
             command.Parameters.AddWithValue("@memberId", SelectedMemberId);
             await command.ExecuteNonQueryAsync();
@@ -296,7 +296,7 @@ public class DetailsModel : PageModel
             return BadRequest("Invalid attendance status.");
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         object? previousParticipant = null;
@@ -310,7 +310,7 @@ public class DetailsModel : PageModel
                 FOR UPDATE;
                 """;
             int? capacity;
-            await using (var eventCommand = new MySqlCommand(
+            await using (var eventCommand = new NpgsqlCommand(
                 eventSql, connection, transaction))
             {
                 eventCommand.Parameters.AddWithValue("@id", id);
@@ -334,7 +334,7 @@ public class DetailsModel : PageModel
                 FOR UPDATE;
                 """;
             string previousStatus;
-            await using (var participant = new MySqlCommand(
+            await using (var participant = new NpgsqlCommand(
                 participantSql, connection, transaction))
             {
                 participant.Parameters.AddWithValue("@participantId", participantId);
@@ -357,7 +357,7 @@ public class DetailsModel : PageModel
                 && previousStatus == "Cancelled"
                 && capacity.HasValue)
             {
-                await using var countCommand = new MySqlCommand(
+                await using var countCommand = new NpgsqlCommand(
                     """
                     SELECT COUNT(*)
                     FROM event_participants
@@ -382,7 +382,7 @@ public class DetailsModel : PageModel
                 WHERE participant_id = @participantId
                   AND event_id = @eventId;
                 """;
-            await using var update = new MySqlCommand(
+            await using var update = new NpgsqlCommand(
                 updateSql, connection, transaction);
             update.Parameters.AddWithValue("@status", attendanceStatus);
             update.Parameters.AddWithValue("@participantId", participantId);
@@ -410,7 +410,7 @@ public class DetailsModel : PageModel
     public async Task<IActionResult> OnPostRemoveParticipantAsync(
         int id, int participantId)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string snapshotSql = """
@@ -419,7 +419,7 @@ public class DetailsModel : PageModel
             WHERE participant_id = @participantId AND event_id = @id;
             """;
         object previousParticipant;
-        await using (var snapshot = new MySqlCommand(snapshotSql, connection))
+        await using (var snapshot = new NpgsqlCommand(snapshotSql, connection))
         {
             snapshot.Parameters.AddWithValue("@participantId", participantId);
             snapshot.Parameters.AddWithValue("@id", id);
@@ -441,7 +441,7 @@ public class DetailsModel : PageModel
               AND event_id = @eventId;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@participantId", participantId);
         command.Parameters.AddWithValue("@eventId", id);
 
@@ -460,7 +460,7 @@ public class DetailsModel : PageModel
         return RedirectToPage(new { id });
     }
 
-    private static object? ReadValue(MySqlDataReader reader, string columnName)
+    private static object? ReadValue(NpgsqlDataReader reader, string columnName)
     {
         var index = reader.GetOrdinal(columnName);
         return reader.IsDBNull(index) ? null : reader.GetValue(index);

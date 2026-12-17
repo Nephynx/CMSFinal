@@ -1,6 +1,6 @@
 
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Members;
 public class IndexModel : PageModel
@@ -29,7 +29,7 @@ public class IndexModel : PageModel
                     "The database connection string is missing.");
 
             await using var connection =
-                new MySqlConnection(connectionString);
+                new NpgsqlConnection(connectionString);
 
             await connection.OpenAsync();
 
@@ -40,15 +40,15 @@ public class IndexModel : PageModel
                       date_joined, membership_status, mt.type_name AS member_type_name
                   FROM members m
                   LEFT JOIN member_types mt ON mt.member_type_id = m.member_type_id
-                  WHERE (@search = '' OR membership_number LIKE @search
-                     OR contact_number LIKE @search
-                     OR middle_name LIKE @search
-                     OR CONCAT_WS(' ', first_name, middle_name, last_name) LIKE @search)
+                  WHERE (@search = '' OR membership_number ILIKE @search
+                     OR contact_number ILIKE @search
+                     OR middle_name ILIKE @search
+                     OR CONCAT_WS(' ', first_name, middle_name, last_name) ILIKE @search)
                     AND (@status = '' OR membership_status = @status)
                   ORDER BY membership_number, member_id;
                 """;
 
-            await using var command = new MySqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
 
             command.Parameters.AddWithValue(
                 "@search",

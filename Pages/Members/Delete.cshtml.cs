@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Members;
@@ -26,7 +26,7 @@ public class DeleteModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -37,7 +37,7 @@ public class DeleteModel : PageModel
             WHERE member_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -68,7 +68,7 @@ public class DeleteModel : PageModel
 
     public async Task<IActionResult> OnPostAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         object? previousValue = null;
@@ -134,7 +134,7 @@ public class DeleteModel : PageModel
                     """, id)
             };
 
-            await using var delete = new MySqlCommand(
+            await using var delete = new NpgsqlCommand(
                 "DELETE FROM members WHERE member_id = @id;",
                 connection,
                 transaction);
@@ -189,13 +189,13 @@ public class DeleteModel : PageModel
     }
 
     private static async Task<List<Dictionary<string, object?>>> ReadRowsAsync(
-        MySqlConnection connection,
-        MySqlTransaction transaction,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
         string sql,
         int memberId)
     {
         var rows = new List<Dictionary<string, object?>>();
-        await using var command = new MySqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("@id", memberId);
         await using var reader = await command.ExecuteReaderAsync();
 

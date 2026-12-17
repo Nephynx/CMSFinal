@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 
@@ -78,7 +78,7 @@ public class EditModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string snapshotSql = """
@@ -89,7 +89,7 @@ public class EditModel : PageModel
             WHERE activity_id = @id;
             """;
         object previousValue;
-        await using (var snapshot = new MySqlCommand(snapshotSql, connection))
+        await using (var snapshot = new NpgsqlCommand(snapshotSql, connection))
         {
             snapshot.Parameters.AddWithValue("@id", id);
             await using var reader = await snapshot.ExecuteReaderAsync();
@@ -125,7 +125,7 @@ public class EditModel : PageModel
             WHERE activity_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         command.Parameters.AddWithValue("@activityTypeId",
             (object?)Activity.ActivityTypeId ?? DBNull.Value);
@@ -151,7 +151,7 @@ public class EditModel : PageModel
 
         if (affected == 0)
         {
-            await using var check = new MySqlCommand(
+            await using var check = new NpgsqlCommand(
                 "SELECT COUNT(*) FROM church_activities WHERE activity_id = @id;",
                 connection);
             check.Parameters.AddWithValue("@id", id);
@@ -191,7 +191,7 @@ public class EditModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -203,7 +203,7 @@ public class EditModel : PageModel
             WHERE activity_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -243,10 +243,10 @@ public class EditModel : PageModel
         var items = new List<SelectListItem>();
         string connectionString = _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("The database connection string is missing.");
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        const string sql = "SELECT activity_type_id, type_name FROM activity_types WHERE is_active = 1 ORDER BY type_name;";
-        await using var command = new MySqlCommand(sql, connection);
+        const string sql = "SELECT activity_type_id, type_name FROM activity_types WHERE is_active = TRUE ORDER BY type_name;";
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -259,7 +259,7 @@ public class EditModel : PageModel
         return items;
     }
 
-    private static object? ReadValue(MySqlDataReader reader, string columnName)
+    private static object? ReadValue(NpgsqlDataReader reader, string columnName)
     {
         var index = reader.GetOrdinal(columnName);
         return reader.IsDBNull(index) ? null : reader.GetValue(index);

@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 
@@ -40,7 +40,7 @@ public class EditModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -49,7 +49,7 @@ public class EditModel : PageModel
             WHERE group_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -95,7 +95,7 @@ public class EditModel : PageModel
         if (!ModelState.IsValid)
             return Page();
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         object? previousValue = null;
@@ -108,7 +108,7 @@ public class EditModel : PageModel
                 WHERE group_id = @id
                 FOR UPDATE;
                 """;
-            await using (var snapshot = new MySqlCommand(
+            await using (var snapshot = new NpgsqlCommand(
                 snapshotSql, connection, transaction))
             {
                 snapshot.Parameters.AddWithValue("@id", GroupId);
@@ -133,7 +133,7 @@ public class EditModel : PageModel
                     leader_name = @leader
                 WHERE group_id = @id;
                 """;
-            await using var update = new MySqlCommand(
+            await using var update = new NpgsqlCommand(
                 updateSql, connection, transaction);
             update.Parameters.AddWithValue("@name", GroupName);
             update.Parameters.AddWithValue("@description",
@@ -146,7 +146,7 @@ public class EditModel : PageModel
             await update.ExecuteNonQueryAsync();
             await transaction.CommitAsync();
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             await transaction.RollbackAsync();
             ModelState.AddModelError(nameof(GroupName),

@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 using System.Text.Json;
 
@@ -54,7 +54,7 @@ public class EditModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         await LoadDropdownsAsync(connection);
@@ -64,7 +64,7 @@ public class EditModel : PageModel
             FROM contributions
             WHERE contribution_id = @id";
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -109,14 +109,14 @@ public class EditModel : PageModel
 
         if (!ModelState.IsValid)
         {
-            await using var connection = new MySqlConnection(ConnectionString);
+            await using var connection = new NpgsqlConnection(ConnectionString);
             await connection.OpenAsync();
             await LoadDropdownsAsync(connection);
             await LoadReceiptNumberAsync(connection);
             return Page();
         }
 
-        await using var db = new MySqlConnection(ConnectionString);
+        await using var db = new NpgsqlConnection(ConnectionString);
         await db.OpenAsync();
 
         const string snapshotSql = """
@@ -125,7 +125,7 @@ public class EditModel : PageModel
             FROM contributions WHERE contribution_id = @id;
             """;
         object previousValue;
-        await using (var snapshot = new MySqlCommand(snapshotSql, db))
+        await using (var snapshot = new NpgsqlCommand(snapshotSql, db))
         {
             snapshot.Parameters.AddWithValue("@id", ContributionId);
             await using var reader = await snapshot.ExecuteReaderAsync();
@@ -156,7 +156,7 @@ public class EditModel : PageModel
                 received_by = @receivedBy
             WHERE contribution_id = @id";
 
-        await using var command = new MySqlCommand(sql, db);
+        await using var command = new NpgsqlCommand(sql, db);
 
         command.Parameters.AddWithValue("@member", MemberId);
         command.Parameters.AddWithValue("@type", ContributionTypeId);
@@ -191,7 +191,7 @@ public class EditModel : PageModel
         return RedirectToPage("./Index");
     }
 
-    private async Task LoadDropdownsAsync(MySqlConnection connection)
+    private async Task LoadDropdownsAsync(NpgsqlConnection connection)
     {
         Members.Clear();
         ContributionTypes.Clear();
@@ -204,7 +204,7 @@ public class EditModel : PageModel
                OR member_id = @selectedMember
             ORDER BY first_name, last_name";
 
-        await using (var command = new MySqlCommand(memberSql, connection))
+        await using (var command = new NpgsqlCommand(memberSql, connection))
         {
             command.Parameters.AddWithValue("@selectedMember", MemberId);
 
@@ -227,7 +227,7 @@ public class EditModel : PageModel
                OR contribution_type_id = @selectedType
             ORDER BY type_name";
 
-        await using (var command = new MySqlCommand(typeSql, connection))
+        await using (var command = new NpgsqlCommand(typeSql, connection))
         {
             command.Parameters.AddWithValue("@selectedType", ContributionTypeId);
 
@@ -244,14 +244,14 @@ public class EditModel : PageModel
         }
     }
 
-    private async Task LoadReceiptNumberAsync(MySqlConnection connection)
+    private async Task LoadReceiptNumberAsync(NpgsqlConnection connection)
     {
         const string sql = @"
             SELECT receipt_number
             FROM contributions
             WHERE contribution_id = @id";
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", ContributionId);
 
         var result = await command.ExecuteScalarAsync();

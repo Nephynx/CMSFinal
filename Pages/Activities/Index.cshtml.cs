@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Activities;
 
@@ -41,7 +41,7 @@ public class IndexModel : PageModel
                 "The database connection string is missing.");
 
         await using var connection =
-            new MySqlConnection(connectionString);
+            new NpgsqlConnection(connectionString);
 
         await connection.OpenAsync();
 
@@ -53,9 +53,9 @@ public class IndexModel : PageModel
                      a.end_datetime, a.location, a.organizer, a.status
                                  FROM church_activities a
                  LEFT JOIN activity_types t ON t.activity_type_id = a.activity_type_id
-                                 WHERE (@search = '' OR a.title LIKE @pattern
-                                                OR COALESCE(a.description, '') LIKE @pattern
-                                                OR COALESCE(a.location, '') LIKE @pattern)
+                                 WHERE (@search = '' OR a.title ILIKE @pattern
+                                                OR COALESCE(a.description, '') ILIKE @pattern
+                                                OR COALESCE(a.location, '') ILIKE @pattern)
                                      AND (@status = '' OR a.status = @status)
                                      AND (@fromDate IS NULL OR DATE(a.start_datetime) >= @fromDate)
                                      AND (@toDate IS NULL OR DATE(a.start_datetime) <= @toDate)
@@ -63,7 +63,7 @@ public class IndexModel : PageModel
             """;
 
         await using var command =
-            new MySqlCommand(sql, connection);
+            new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@search", Search.Trim());
         command.Parameters.AddWithValue("@pattern", $"%{Search.Trim()}%");
         command.Parameters.AddWithValue("@status", StatusFilter);

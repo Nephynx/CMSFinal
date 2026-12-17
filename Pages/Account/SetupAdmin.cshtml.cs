@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Hosting;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Account;
@@ -56,11 +56,11 @@ public class SetupAdminModel : PageModel
             ModelState.AddModelError(nameof(ConfirmPassword), "Passwords do not match.");
         if (!ModelState.IsValid) return Page();
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
 
-        await using var count = new MySqlCommand("SELECT COUNT(*) FROM users;", connection, transaction);
+        await using var count = new NpgsqlCommand("SELECT COUNT(*) FROM users;", connection, transaction);
         if (Convert.ToInt32(await count.ExecuteScalarAsync()) != 0)
         {
             await transaction.RollbackAsync();
@@ -70,9 +70,9 @@ public class SetupAdminModel : PageModel
         var hash = new PasswordHasher<SetupAdminModel>().HashPassword(this, Password);
         const string sql = """
             INSERT INTO users (username, full_name, password_hash, role, is_active, created_at)
-            VALUES (@username, @name, @hash, 'Admin', 1, CURRENT_TIMESTAMP);
+            VALUES (@username, @name, @hash, 'Admin', TRUE, CURRENT_TIMESTAMP);
             """;
-        await using var command = new MySqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("@username", Username);
         command.Parameters.AddWithValue("@name", FullName);
         command.Parameters.AddWithValue("@hash", hash);
@@ -93,9 +93,9 @@ public class SetupAdminModel : PageModel
 
     private async Task<int> UserCountAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using var command = new MySqlCommand("SELECT COUNT(*) FROM users;", connection);
+        await using var command = new NpgsqlCommand("SELECT COUNT(*) FROM users;", connection);
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 }

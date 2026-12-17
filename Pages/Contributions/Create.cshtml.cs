@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 using System.Text.Json;
 
@@ -54,7 +54,7 @@ public class CreateModel : PageModel
 
     private async Task LoadDropdownsAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         string memberSql = @"
@@ -64,7 +64,7 @@ public class CreateModel : PageModel
             WHERE membership_status = 'Active'
             ORDER BY first_name, last_name";
 
-        await using (var command = new MySqlCommand(memberSql, connection))
+        await using (var command = new NpgsqlCommand(memberSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -83,7 +83,7 @@ public class CreateModel : PageModel
             WHERE is_active = TRUE
             ORDER BY type_name";
 
-        await using (var command = new MySqlCommand(typeSql, connection))
+        await using (var command = new NpgsqlCommand(typeSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -129,14 +129,14 @@ public class CreateModel : PageModel
             return Page();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string memberCheckSql = """
             SELECT COUNT(*) FROM members
             WHERE member_id = @memberId AND membership_status = 'Active';
             """;
-        await using (var check = new MySqlCommand(memberCheckSql, connection))
+        await using (var check = new NpgsqlCommand(memberCheckSql, connection))
         {
             check.Parameters.AddWithValue("@memberId", MemberId);
             if (Convert.ToInt32(await check.ExecuteScalarAsync()) == 0)
@@ -151,7 +151,7 @@ public class CreateModel : PageModel
             SELECT COUNT(*) FROM contribution_types
             WHERE contribution_type_id = @typeId AND is_active = TRUE;
             """;
-        await using (var check = new MySqlCommand(typeCheckSql, connection))
+        await using (var check = new NpgsqlCommand(typeCheckSql, connection))
         {
             check.Parameters.AddWithValue("@typeId", ContributionTypeId);
             if (Convert.ToInt32(await check.ExecuteScalarAsync()) == 0)
@@ -188,9 +188,10 @@ public class CreateModel : PageModel
                 @payment,
                 @notes,
                 @receivedBy
-            )";
+            )
+            RETURNING contribution_id";
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         command.Parameters.AddWithValue("@receipt", receiptNumber);
         command.Parameters.AddWithValue("@member", MemberId);
@@ -203,12 +204,12 @@ public class CreateModel : PageModel
         command.Parameters.AddWithValue("@receivedBy",
             string.IsNullOrWhiteSpace(ReceivedBy) ? DBNull.Value : ReceivedBy);
 
-        await command.ExecuteNonQueryAsync();
+        var contributionId = Convert.ToInt32(await command.ExecuteScalarAsync());
         await _audit.WriteAsync(
             "Contributions",
             "Create",
             $"Recorded contribution receipt '{receiptNumber}'.",
-            command.LastInsertedId.ToString(),
+            contributionId.ToString(),
             null,
             JsonSerializer.Serialize(new
             {

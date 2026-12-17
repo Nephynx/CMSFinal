@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages;
 
@@ -51,22 +51,22 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string totalsSql = """
             SELECT
                 (SELECT COUNT(*) FROM members) AS total_members,
                 (SELECT COUNT(*) FROM members WHERE membership_status='Active') AS active_members,
-                (SELECT COUNT(*) FROM church_activities WHERE DATE(start_datetime)=CURDATE() AND status <> 'Cancelled') AS today_activities,
-                (SELECT COUNT(*) FROM church_activities WHERE start_datetime >= DATE_FORMAT(CURDATE(), '%Y-%m-01') AND start_datetime < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01') AND status <> 'Cancelled') AS activities_this_month,
-                (SELECT COUNT(*) FROM church_events WHERE start_datetime >= NOW() AND status='Scheduled') AS upcoming_events,
+                (SELECT COUNT(*) FROM church_activities WHERE DATE(start_datetime)=CURRENT_DATE AND status <> 'Cancelled') AS today_activities,
+                (SELECT COUNT(*) FROM church_activities WHERE start_datetime >= DATE_TRUNC('month', CURRENT_DATE)::date AND start_datetime < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date AND status <> 'Cancelled') AS activities_this_month,
+                (SELECT COUNT(*) FROM church_events WHERE start_datetime >= CURRENT_TIMESTAMP AND status='Scheduled') AS upcoming_events,
                 (SELECT COUNT(*) FROM event_participants WHERE attendance_status <> 'Cancelled') AS event_participants,
                 (SELECT COUNT(*) FROM activity_attendance WHERE attendance_status IN ('Present','Absent','Late')) AS attendance_total,
                 (SELECT COUNT(*) FROM activity_attendance WHERE attendance_status = 'Present') AS attendance_present,
-                (SELECT COALESCE(SUM(amount),0) FROM contributions WHERE contribution_date >= CURDATE() AND contribution_date < CURDATE() + INTERVAL 1 DAY) AS today_contributions,
-                (SELECT COALESCE(SUM(amount),0) FROM contributions WHERE contribution_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') AND contribution_date < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')) AS monthly_contributions;
+                (SELECT COALESCE(SUM(amount),0) FROM contributions WHERE contribution_date >= CURRENT_DATE AND contribution_date < CURRENT_DATE + INTERVAL '1 day') AS today_contributions,
+                (SELECT COALESCE(SUM(amount),0) FROM contributions WHERE contribution_date >= DATE_TRUNC('month', CURRENT_DATE)::date AND contribution_date < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date) AS monthly_contributions;
             """;
-        await using (var command = new MySqlCommand(totalsSql, connection))
+        await using (var command = new NpgsqlCommand(totalsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             if (await reader.ReadAsync())
@@ -88,14 +88,14 @@ public class IndexModel : PageModel
             SELECT kind, title, starts_at, location FROM (
                 SELECT 'Activity' AS kind, title, start_datetime AS starts_at, location
                 FROM church_activities
-                WHERE start_datetime >= NOW() AND status IN ('Planned','Scheduled','Ongoing')
+                WHERE start_datetime >= CURRENT_TIMESTAMP AND status IN ('Planned','Scheduled','Ongoing')
                 UNION ALL
                 SELECT 'Event' AS kind, title, start_datetime AS starts_at, location
-                FROM church_events WHERE start_datetime >= NOW() AND status='Scheduled'
+                FROM church_events WHERE start_datetime >= CURRENT_TIMESTAMP AND status='Scheduled'
             ) AS schedule
             ORDER BY starts_at LIMIT 8;
             """;
-        await using (var scheduleCommand = new MySqlCommand(scheduleSql, connection))
+        await using (var scheduleCommand = new NpgsqlCommand(scheduleSql, connection))
         await using (var scheduleReader = await scheduleCommand.ExecuteReaderAsync())
         {
             while (await scheduleReader.ReadAsync())
@@ -133,11 +133,11 @@ public class IndexModel : PageModel
         await LoadChartAsync(connection, typesSql, "type_name", "member_count", MembersByType);
 
         const string activitiesSql = """
-            SELECT CAST(DATE_FORMAT(start_datetime, '%Y-%m-01') AS DATE) AS month_start,
+            SELECT CAST(DATE_TRUNC('month', start_datetime)::date AS DATE) AS month_start,
                    COUNT(*) AS activity_count
             FROM church_activities
-            WHERE start_datetime >= DATE_FORMAT(CURDATE() - INTERVAL 5 MONTH, '%Y-%m-01')
-              AND start_datetime < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+            WHERE start_datetime >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '5 months')::date
+              AND start_datetime < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date
               AND status <> 'Cancelled'
             GROUP BY month_start
             ORDER BY month_start;
@@ -145,13 +145,13 @@ public class IndexModel : PageModel
         await LoadMonthChartAsync(connection, activitiesSql, "activity_count", ActivitiesByMonth);
 
         const string attendanceSql = """
-            SELECT CAST(DATE_FORMAT(a.start_datetime, '%Y-%m-01') AS DATE) AS month_start,
+            SELECT CAST(DATE_TRUNC('month', a.start_datetime)::date AS DATE) AS month_start,
                    SUM(aa.attendance_status = 'Present') AS attended,
                    SUM(aa.attendance_status IN ('Present','Absent','Late')) AS eligible
             FROM activity_attendance aa
             INNER JOIN church_activities a ON a.activity_id = aa.activity_id
-            WHERE a.start_datetime >= DATE_FORMAT(CURDATE() - INTERVAL 5 MONTH, '%Y-%m-01')
-              AND a.start_datetime < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+            WHERE a.start_datetime >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '5 months')::date
+              AND a.start_datetime < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date
             GROUP BY month_start
             ORDER BY month_start;
             """;
@@ -189,11 +189,11 @@ public class IndexModel : PageModel
             await LoadChartAsync(connection, contributionTypesSql, "type_name", "total_amount", ContributionsByType);
 
             const string contributionsByMonthSql = """
-                SELECT CAST(DATE_FORMAT(contribution_date, '%Y-%m-01') AS DATE) AS month_start,
+                SELECT CAST(DATE_TRUNC('month', contribution_date)::date AS DATE) AS month_start,
                        COALESCE(SUM(amount), 0) AS total_amount
                 FROM contributions
-                WHERE contribution_date >= DATE_FORMAT(CURDATE() - INTERVAL 5 MONTH, '%Y-%m-01')
-                  AND contribution_date < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+                WHERE contribution_date >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '5 months')::date
+                  AND contribution_date < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date
                 GROUP BY month_start
                 ORDER BY month_start;
                 """;
@@ -232,13 +232,13 @@ public class IndexModel : PageModel
     }
 
     private static async Task LoadChartAsync(
-        MySqlConnection connection,
+        NpgsqlConnection connection,
         string sql,
         string labelColumn,
         string valueColumn,
         List<ChartItem> items)
     {
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -251,12 +251,12 @@ public class IndexModel : PageModel
     }
 
     private static async Task LoadMonthChartAsync(
-        MySqlConnection connection,
+        NpgsqlConnection connection,
         string sql,
         string valueColumn,
         List<ChartItem> items)
     {
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -269,9 +269,9 @@ public class IndexModel : PageModel
         }
     }
 
-    private async Task LoadAttendanceChartAsync(MySqlConnection connection, string sql)
+    private async Task LoadAttendanceChartAsync(NpgsqlConnection connection, string sql)
     {
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {

@@ -1,7 +1,8 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
+using NpgsqlTypes;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Activities;
@@ -51,11 +52,11 @@ public class AttendanceModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         string? activityStatus;
-        await using (var check = new MySqlCommand(
+        await using (var check = new NpgsqlCommand(
             "SELECT title, status FROM church_activities WHERE activity_id = @id;", connection))
         {
             check.Parameters.AddWithValue("@id", id);
@@ -69,7 +70,7 @@ public class AttendanceModel : PageModel
             return BadRequest("Cancelled activities cannot receive attendance.");
 
         var eligibleMemberIds = new HashSet<int>();
-        await using (var command = new MySqlCommand(
+        await using (var command = new NpgsqlCommand(
             "SELECT member_id FROM activity_participants WHERE activity_id = @id AND status = 'Registered';", connection))
         {
             command.Parameters.AddWithValue("@id", id);
@@ -114,7 +115,7 @@ public class AttendanceModel : PageModel
                 WHERE activity_id = @activityId
                 ORDER BY member_id;
                 """;
-            await using (var snapshot = new MySqlCommand(snapshotSql, connection, transaction))
+            await using (var snapshot = new NpgsqlCommand(snapshotSql, connection, transaction))
             {
                 snapshot.Parameters.AddWithValue("@activityId", id);
                 await using var reader = await snapshot.ExecuteReaderAsync();
@@ -136,24 +137,24 @@ public class AttendanceModel : PageModel
                     (activity_id, member_id, attendance_status, time_in, time_out, remarks, recorded_by)
                 VALUES
                     (@activityId, @memberId, @status, @timeIn, @timeOut, @remarks, @recordedBy)
-                ON DUPLICATE KEY UPDATE
-                    attendance_status = VALUES(attendance_status),
-                    time_in = VALUES(time_in),
-                    time_out = VALUES(time_out),
-                    remarks = VALUES(remarks),
-                    recorded_by = VALUES(recorded_by);
+                ON CONFLICT (activity_id, member_id) DO UPDATE SET
+                    attendance_status = EXCLUDED.attendance_status,
+                    time_in = EXCLUDED.time_in,
+                    time_out = EXCLUDED.time_out,
+                    remarks = EXCLUDED.remarks,
+                    recorded_by = EXCLUDED.recorded_by;
                 """;
 
             await using (var insert =
-                new MySqlCommand(insertSql, connection, transaction))
+                new NpgsqlCommand(insertSql, connection, transaction))
             {
-                insert.Parameters.Add("@activityId", MySqlDbType.Int32);
-                insert.Parameters.Add("@memberId", MySqlDbType.Int32);
-                insert.Parameters.Add("@status", MySqlDbType.VarChar);
-                insert.Parameters.Add("@timeIn", MySqlDbType.Time);
-                insert.Parameters.Add("@timeOut", MySqlDbType.Time);
-                insert.Parameters.Add("@remarks", MySqlDbType.VarChar);
-                insert.Parameters.Add("@recordedBy", MySqlDbType.Int32);
+                insert.Parameters.Add("@activityId", NpgsqlDbType.Integer);
+                insert.Parameters.Add("@memberId", NpgsqlDbType.Integer);
+                insert.Parameters.Add("@status", NpgsqlDbType.Varchar);
+                insert.Parameters.Add("@timeIn", NpgsqlDbType.Time);
+                insert.Parameters.Add("@timeOut", NpgsqlDbType.Time);
+                insert.Parameters.Add("@remarks", NpgsqlDbType.Varchar);
+                insert.Parameters.Add("@recordedBy", NpgsqlDbType.Integer);
                 foreach (var entry in Entries)
                 {
                     insert.Parameters["@activityId"].Value = id;
@@ -207,7 +208,7 @@ public class AttendanceModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string activitySql = """
@@ -217,7 +218,7 @@ public class AttendanceModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(activitySql, connection))
+            new NpgsqlCommand(activitySql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
             await using var activityReader = await command.ExecuteReaderAsync();
@@ -242,7 +243,7 @@ public class AttendanceModel : PageModel
             """;
 
         await using var membersCommand =
-            new MySqlCommand(membersSql, connection);
+            new NpgsqlCommand(membersSql, connection);
 
         membersCommand.Parameters.AddWithValue("@id", id);
 
@@ -287,7 +288,7 @@ public class AttendanceModel : PageModel
         string.IsNullOrWhiteSpace(value) || TimeSpan.TryParse(value, out _);
 
     private static object? ReadNullableValue(
-        MySqlDataReader reader,
+        NpgsqlDataReader reader,
         string columnName)
     {
         var index = reader.GetOrdinal(columnName);

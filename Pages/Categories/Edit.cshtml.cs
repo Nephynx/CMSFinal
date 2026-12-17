@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Categories;
 
@@ -27,7 +27,7 @@ public class EditModel : PageModel
     {
         string connectionString = GetConnectionString();
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -36,7 +36,7 @@ public class EditModel : PageModel
             WHERE category_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -72,7 +72,7 @@ public class EditModel : PageModel
 
         string connectionString = GetConnectionString();
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -82,7 +82,7 @@ public class EditModel : PageModel
             WHERE category_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@name", CategoryName);
         command.Parameters.AddWithValue(
             "@description", (object?)Description ?? DBNull.Value);
@@ -98,7 +98,7 @@ public class EditModel : PageModel
             return RedirectToPage("/Categories/Index",
                 new { categoryId = id });
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             ModelState.AddModelError(nameof(CategoryName),
                 "A category with this name already exists.");

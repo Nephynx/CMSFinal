@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Services;
 
@@ -32,7 +32,7 @@ public class AuditService
         var userIdText = user?.FindFirstValue(ClaimTypes.NameIdentifier);
         int? userId = int.TryParse(userIdText, out var parsed) ? parsed : null;
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -43,7 +43,7 @@ public class AuditService
                 (@userId, @module, @action, @description, @recordId,
                  @previousValue, @newValue, CURRENT_TIMESTAMP);
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@userId", (object?)userId ?? DBNull.Value);
         command.Parameters.AddWithValue("@module", module);
         command.Parameters.AddWithValue("@action", action);

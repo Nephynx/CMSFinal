@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages;
 
@@ -14,7 +14,7 @@ public static class MemberNameOptions
             ?? throw new InvalidOperationException(
                 "Connection string 'DefaultConnection' was not found.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -30,7 +30,7 @@ public static class MemberNameOptions
             """;
 
         var options = new List<SelectListItem>();
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
 
         while (await reader.ReadAsync())

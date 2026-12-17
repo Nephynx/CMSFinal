@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Reports;
 
@@ -48,7 +48,7 @@ public class EventsModel : PageModel
             return;
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string totalsSql = """
@@ -60,7 +60,7 @@ public class EventsModel : PageModel
             WHERE (@fromDate IS NULL OR DATE(start_datetime) >= @fromDate)
               AND (@toDate IS NULL OR DATE(start_datetime) <= @toDate);
             """;
-        await using (var command = new MySqlCommand(totalsSql, connection))
+        await using (var command = new NpgsqlCommand(totalsSql, connection))
         {
             command.Parameters.AddWithValue("@fromDate", From.HasValue ? From.Value.Date : DBNull.Value);
             command.Parameters.AddWithValue("@toDate", To.HasValue ? To.Value.Date : DBNull.Value);
@@ -87,7 +87,7 @@ public class EventsModel : PageModel
             GROUP BY e.event_id, e.title, e.start_datetime, e.status
             ORDER BY e.start_datetime DESC;
             """;
-        await using (var command = new MySqlCommand(rowsSql, connection))
+        await using (var command = new NpgsqlCommand(rowsSql, connection))
         {
             command.Parameters.AddWithValue("@fromDate", From.HasValue ? From.Value.Date : DBNull.Value);
             command.Parameters.AddWithValue("@toDate", To.HasValue ? To.Value.Date : DBNull.Value);

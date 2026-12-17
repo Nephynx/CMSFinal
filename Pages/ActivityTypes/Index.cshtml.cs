@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.ActivityTypes;
 
@@ -41,17 +41,17 @@ public class IndexModel : PageModel
             return Page();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = "INSERT INTO activity_types (type_name, description) VALUES (@name, @description);";
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@name", Name);
         command.Parameters.AddWithValue("@description", (object?)Description?.Trim() ?? DBNull.Value);
         try
         {
             await command.ExecuteNonQueryAsync();
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             ModelState.AddModelError(nameof(Name), "That activity type already exists.");
             await LoadAsync();
@@ -69,10 +69,10 @@ public class IndexModel : PageModel
             TempData["Message"] = "Type name must be 2-100 characters and description 255 characters or fewer.";
             return RedirectToPage();
         }
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = "UPDATE activity_types SET type_name=@name, description=@description WHERE activity_type_id=@id;";
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@name", name);
         command.Parameters.AddWithValue("@description", (object?)description?.Trim() ?? DBNull.Value);
         command.Parameters.AddWithValue("@id", id);
@@ -83,10 +83,10 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = "UPDATE activity_types SET is_active = NOT is_active WHERE activity_type_id=@id;";
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         await command.ExecuteNonQueryAsync();
         TempData["Message"] = "Activity type status updated.";
@@ -96,10 +96,10 @@ public class IndexModel : PageModel
     private async Task LoadAsync()
     {
         Types.Clear();
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = "SELECT activity_type_id, type_name, description, is_active FROM activity_types ORDER BY type_name;";
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {

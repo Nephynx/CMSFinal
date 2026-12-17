@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using MySqlConnector;
+using Npgsql;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ChurchOrganizationSystem.Services;
@@ -49,7 +49,7 @@ public class AssignmentsModel : PageModel
         MemberId = id;
 
         await using var connection =
-            new MySqlConnection(ConnectionString);
+            new NpgsqlConnection(ConnectionString);
 
         await connection.OpenAsync();
 
@@ -58,7 +58,7 @@ public class AssignmentsModel : PageModel
             FROM members
             WHERE member_id = @id;";
 
-        await using (var command = new MySqlCommand(memberSql, connection))
+        await using (var command = new NpgsqlCommand(memberSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -83,11 +83,11 @@ public class AssignmentsModel : PageModel
         MemberId = id;
 
         await using var connection =
-            new MySqlConnection(ConnectionString);
+            new NpgsqlConnection(ConnectionString);
 
         await connection.OpenAsync();
 
-        await using (var command = new MySqlCommand(
+        await using (var command = new NpgsqlCommand(
             "SELECT COUNT(*) FROM members WHERE member_id = @id;",
             connection))
         {
@@ -128,7 +128,7 @@ public class AssignmentsModel : PageModel
 
         try
         {
-            await using (var memberLock = new MySqlCommand(
+            await using (var memberLock = new NpgsqlCommand(
                 "SELECT member_id FROM members WHERE member_id = @id FOR UPDATE;",
                 connection, transaction))
             {
@@ -142,7 +142,7 @@ public class AssignmentsModel : PageModel
             previousGroupIds = await ReadAssignmentIdsAsync(
                 connection, transaction, "member_groups", "group_id", id);
 
-            await using (var command = new MySqlCommand(
+            await using (var command = new NpgsqlCommand(
                 "DELETE FROM member_category_assignments WHERE member_id = @id;",
                 connection, transaction))
             {
@@ -152,7 +152,7 @@ public class AssignmentsModel : PageModel
 
             foreach (var categoryId in validCategoryIds)
             {
-                await using var command = new MySqlCommand(@"
+                await using var command = new NpgsqlCommand(@"
                     INSERT INTO member_category_assignments
                         (member_id, category_id)
                     VALUES (@memberId, @optionId);",
@@ -165,7 +165,7 @@ public class AssignmentsModel : PageModel
 
             foreach (var groupId in previousGroupIds.Except(validGroupIds))
             {
-                await using (var delete = new MySqlCommand("""
+                await using (var delete = new NpgsqlCommand("""
                     DELETE FROM member_groups
                     WHERE member_id = @memberId AND group_id = @groupId;
                     """, connection, transaction))
@@ -175,7 +175,7 @@ public class AssignmentsModel : PageModel
                     await delete.ExecuteNonQueryAsync();
                 }
 
-                await using var history = new MySqlCommand("""
+                await using var history = new NpgsqlCommand("""
                     UPDATE member_group_history
                     SET removed_at = CURRENT_TIMESTAMP,
                         removed_by_user_id = @userId
@@ -191,7 +191,7 @@ public class AssignmentsModel : PageModel
 
             foreach (var groupId in validGroupIds.Except(previousGroupIds))
             {
-                await using (var assignment = new MySqlCommand("""
+                await using (var assignment = new NpgsqlCommand("""
                     INSERT INTO member_groups (member_id, group_id)
                     VALUES (@memberId, @groupId);
                     """, connection, transaction))
@@ -201,7 +201,7 @@ public class AssignmentsModel : PageModel
                     await assignment.ExecuteNonQueryAsync();
                 }
 
-                await using var history = new MySqlCommand("""
+                await using var history = new NpgsqlCommand("""
                     INSERT INTO member_group_history
                         (member_id, group_id, group_name, assigned_by_user_id)
                     SELECT @memberId, group_id, group_name, @userId
@@ -216,7 +216,7 @@ public class AssignmentsModel : PageModel
 
             await transaction.CommitAsync();
         }
-        catch (MySqlException)
+        catch (PostgresException)
         {
             if (transaction.Connection is not null)
                 await transaction.RollbackAsync();
@@ -240,15 +240,15 @@ public class AssignmentsModel : PageModel
     }
 
     private static async Task<List<int>> ReadAssignmentIdsAsync(
-        MySqlConnection connection,
-        MySqlTransaction transaction,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
         string table,
         string idColumn,
         int memberId)
     {
         var ids = new List<int>();
         var sql = $"SELECT {idColumn} FROM {table} WHERE member_id = @memberId;";
-        await using var command = new MySqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("@memberId", memberId);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -257,7 +257,7 @@ public class AssignmentsModel : PageModel
     }
 
     private async Task<List<int>> GetValidIdsAsync(
-        MySqlConnection connection,
+        NpgsqlConnection connection,
         string table,
         string idColumn,
         List<int> requestedIds)
@@ -268,7 +268,7 @@ public class AssignmentsModel : PageModel
         {
             var sql = $"SELECT COUNT(*) FROM {table} WHERE {idColumn} = @id;";
 
-            await using var command = new MySqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
             command.Parameters.AddWithValue("@id", requestedId);
 
             if (Convert.ToInt32(await command.ExecuteScalarAsync()) > 0)
@@ -278,7 +278,7 @@ public class AssignmentsModel : PageModel
         return validIds;
     }
 
-    private async Task LoadOptionsAsync(MySqlConnection connection)
+    private async Task LoadOptionsAsync(NpgsqlConnection connection)
     {
         Categories.Clear();
         Groups.Clear();
@@ -288,7 +288,7 @@ public class AssignmentsModel : PageModel
             FROM member_categories ORDER BY category_name;";
 
         await using (var command =
-            new MySqlCommand(categorySql, connection))
+            new NpgsqlCommand(categorySql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -306,7 +306,7 @@ public class AssignmentsModel : PageModel
             FROM church_groups ORDER BY group_name;";
 
         await using (var command =
-            new MySqlCommand(groupSql, connection))
+            new NpgsqlCommand(groupSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -320,7 +320,7 @@ public class AssignmentsModel : PageModel
         }
     }
 
-    private async Task LoadAssignmentsAsync(MySqlConnection connection)
+    private async Task LoadAssignmentsAsync(NpgsqlConnection connection)
     {
         SelectedCategoryIds.Clear();
         SelectedGroupIds.Clear();
@@ -331,7 +331,7 @@ public class AssignmentsModel : PageModel
             WHERE member_id = @id;";
 
         await using (var command =
-            new MySqlCommand(categorySql, connection))
+            new NpgsqlCommand(categorySql, connection))
         {
             command.Parameters.AddWithValue("@id", MemberId);
             await using var reader = await command.ExecuteReaderAsync();
@@ -346,7 +346,7 @@ public class AssignmentsModel : PageModel
             WHERE member_id = @id;";
 
         await using (var command =
-            new MySqlCommand(groupSql, connection))
+            new NpgsqlCommand(groupSql, connection))
         {
             command.Parameters.AddWithValue("@id", MemberId);
             await using var reader = await command.ExecuteReaderAsync();
@@ -356,9 +356,9 @@ public class AssignmentsModel : PageModel
         }
     }
 
-    private async Task ReloadPageAsync(MySqlConnection connection)
+    private async Task ReloadPageAsync(NpgsqlConnection connection)
     {
-        await using var command = new MySqlCommand(@"
+        await using var command = new NpgsqlCommand(@"
             SELECT first_name, last_name
             FROM members WHERE member_id = @id;", connection);
 

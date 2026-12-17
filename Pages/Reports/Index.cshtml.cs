@@ -1,6 +1,6 @@
 
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ChurchOrganizationSystem.Pages.Reports;
@@ -142,7 +142,7 @@ public class IndexModel : PageModel
             return;
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string totalsSql = """
@@ -174,7 +174,7 @@ public class IndexModel : PageModel
                     WHERE attendance_status = 'Excused') AS excused_count;
             """;
 
-        await using (var command = new MySqlCommand(totalsSql, connection))
+        await using (var command = new NpgsqlCommand(totalsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             if (await reader.ReadAsync())
@@ -199,21 +199,21 @@ public class IndexModel : PageModel
         const string monthlyOperationsSql = """
             SELECT
                 (SELECT COUNT(*) FROM church_activities
-                 WHERE start_datetime >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-                   AND start_datetime < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+                 WHERE start_datetime >= DATE_TRUNC('month', CURRENT_DATE)::date
+                   AND start_datetime < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date
                    AND status <> 'Cancelled') AS activities_this_month,
                 (SELECT COUNT(*) FROM church_events
-                 WHERE start_datetime >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-                   AND start_datetime < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+                 WHERE start_datetime >= DATE_TRUNC('month', CURRENT_DATE)::date
+                   AND start_datetime < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date
                    AND status <> 'Cancelled') AS events_this_month,
                 (SELECT COUNT(*) FROM event_participants p
                  INNER JOIN church_events e ON e.event_id = p.event_id
-                 WHERE e.start_datetime >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-                   AND e.start_datetime < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+                 WHERE e.start_datetime >= DATE_TRUNC('month', CURRENT_DATE)::date
+                   AND e.start_datetime < DATE_TRUNC('month', CURRENT_DATE + INTERVAL '1 month')::date
                    AND e.status <> 'Cancelled'
                    AND p.attendance_status <> 'Cancelled') AS event_participants_this_month;
             """;
-        await using (var command = new MySqlCommand(monthlyOperationsSql, connection))
+        await using (var command = new NpgsqlCommand(monthlyOperationsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             if (await reader.ReadAsync())
@@ -231,7 +231,7 @@ public class IndexModel : PageModel
             GROUP BY mt.member_type_id, mt.type_name
             ORDER BY mt.type_name;
             """;
-        await using (var command = new MySqlCommand(memberTypesSql, connection))
+        await using (var command = new NpgsqlCommand(memberTypesSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -252,7 +252,7 @@ public class IndexModel : PageModel
               AND DATE(m.date_joined) <= @toDate
             ORDER BY m.date_joined DESC, m.last_name, m.first_name;
             """;
-        await using (var command = new MySqlCommand(newMembersSql, connection))
+        await using (var command = new NpgsqlCommand(newMembersSql, connection))
         {
             command.Parameters.AddWithValue("@fromDate", NewMembersFrom.Value.Date);
             command.Parameters.AddWithValue("@toDate", NewMembersTo.Value.Date);
@@ -278,14 +278,14 @@ public class IndexModel : PageModel
             FROM contributions c
             INNER JOIN members m ON m.member_id = c.member_id
             WHERE @search <> ''
-              AND (m.membership_number LIKE @pattern
-                   OR CONCAT_WS(' ', m.first_name, m.middle_name, m.last_name) LIKE @pattern)
+              AND (m.membership_number ILIKE @pattern
+                   OR CONCAT_WS(' ', m.first_name, m.middle_name, m.last_name) ILIKE @pattern)
             GROUP BY m.member_id, m.membership_number,
                      m.first_name, m.middle_name, m.last_name
             ORDER BY total_amount DESC, m.last_name, m.first_name
             LIMIT 50;
             """;
-        await using (var command = new MySqlCommand(contributionByMemberSql, connection))
+        await using (var command = new NpgsqlCommand(contributionByMemberSql, connection))
         {
             var search = (ContributionMemberSearch ?? "").Trim();
             command.Parameters.AddWithValue("@search", search);
@@ -311,7 +311,7 @@ public class IndexModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(contributionTotalsSql, connection))
+            new NpgsqlCommand(contributionTotalsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             if (await reader.ReadAsync())
@@ -337,7 +337,7 @@ public class IndexModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(contributionTypesSql, connection))
+            new NpgsqlCommand(contributionTypesSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -364,7 +364,7 @@ public class IndexModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(contributionDatesSql, connection))
+            new NpgsqlCommand(contributionDatesSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -386,7 +386,7 @@ public class IndexModel : PageModel
             GROUP BY payment_method
             ORDER BY total_amount DESC, payment_method;
             """;
-        await using (var command = new MySqlCommand(contributionMethodsSql, connection))
+        await using (var command = new NpgsqlCommand(contributionMethodsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -399,14 +399,14 @@ public class IndexModel : PageModel
         }
 
         const string monthlyContributionsSql = """
-            SELECT CAST(DATE_FORMAT(contribution_date, '%Y-%m-01') AS DATE) AS month_start,
+            SELECT CAST(DATE_TRUNC('month', contribution_date)::date AS DATE) AS month_start,
                    COUNT(*) AS transaction_count, COALESCE(SUM(amount),0) AS total_amount
             FROM contributions
-            WHERE contribution_date >= DATE_FORMAT(CURDATE() - INTERVAL 11 MONTH, '%Y-%m-01')
+            WHERE contribution_date >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '11 months')::date
             GROUP BY month_start
             ORDER BY month_start DESC;
             """;
-        await using (var command = new MySqlCommand(monthlyContributionsSql, connection))
+        await using (var command = new NpgsqlCommand(monthlyContributionsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -427,7 +427,7 @@ public class IndexModel : PageModel
             ORDER BY g.group_name;
             """;
 
-        await using (var command = new MySqlCommand(groupsSql, connection))
+        await using (var command = new NpgsqlCommand(groupsSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -461,7 +461,7 @@ public class IndexModel : PageModel
             LIMIT 10;
             """;
 
-        await using (var command = new MySqlCommand(activitiesSql, connection))
+        await using (var command = new NpgsqlCommand(activitiesSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())

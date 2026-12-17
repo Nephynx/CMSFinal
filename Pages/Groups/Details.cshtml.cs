@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Groups;
 
@@ -26,7 +26,7 @@ public class DetailsModel : PageModel
             ?? throw new InvalidOperationException(
                 "Connection string 'DefaultConnection' was not found.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string groupSql = """
@@ -35,7 +35,7 @@ public class DetailsModel : PageModel
             WHERE group_id = @id;
             """;
 
-        await using (var command = new MySqlCommand(groupSql, connection))
+        await using (var command = new NpgsqlCommand(groupSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
             await using var reader = await command.ExecuteReaderAsync();
@@ -60,7 +60,7 @@ public class DetailsModel : PageModel
             ORDER BY m.last_name, m.first_name;
             """;
 
-        await using (var command = new MySqlCommand(membersSql, connection))
+        await using (var command = new NpgsqlCommand(membersSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
             await using var reader = await command.ExecuteReaderAsync();

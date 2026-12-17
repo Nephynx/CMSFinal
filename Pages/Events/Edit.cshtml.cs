@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 using System.ComponentModel.DataAnnotations;
@@ -63,7 +63,7 @@ public class EditModel : PageModel
             ?? throw new InvalidOperationException(
                 "DefaultConnection was not found.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -74,7 +74,7 @@ public class EditModel : PageModel
             WHERE event_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -138,7 +138,7 @@ public class EditModel : PageModel
             ?? throw new InvalidOperationException(
                 "DefaultConnection was not found.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string snapshotSql = """
@@ -149,7 +149,7 @@ public class EditModel : PageModel
             WHERE event_id = @id;
             """;
         object previousValue;
-        await using (var snapshot = new MySqlCommand(snapshotSql, connection))
+        await using (var snapshot = new NpgsqlCommand(snapshotSql, connection))
         {
             snapshot.Parameters.AddWithValue("@id", Event.EventId);
             await using var reader = await snapshot.ExecuteReaderAsync();
@@ -188,7 +188,7 @@ public class EditModel : PageModel
             WHERE event_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@title", Event.Title.Trim());
         command.Parameters.AddWithValue("@eventType", (object?)Event.EventType?.Trim() ?? DBNull.Value);
         command.Parameters.AddWithValue("@description",
@@ -233,7 +233,7 @@ public class EditModel : PageModel
         return RedirectToPage("Index");
     }
 
-    private static object? ReadValue(MySqlDataReader reader, string columnName)
+    private static object? ReadValue(NpgsqlDataReader reader, string columnName)
     {
         var index = reader.GetOrdinal(columnName);
         return reader.IsDBNull(index) ? null : reader.GetValue(index);

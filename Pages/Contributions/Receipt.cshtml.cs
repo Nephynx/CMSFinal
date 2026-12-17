@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Contributions;
 
@@ -16,7 +16,7 @@ public class ReceiptModel : PageModel
     {
         string connectionString = _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("DefaultConnection was not found.");
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         const string sql = """
             SELECT c.receipt_number, c.contribution_date, c.amount,
@@ -28,7 +28,7 @@ public class ReceiptModel : PageModel
             INNER JOIN contribution_types ct ON ct.contribution_type_id=c.contribution_type_id
             WHERE c.contribution_id=@id;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
         if (!await reader.ReadAsync())

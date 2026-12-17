@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 
@@ -92,7 +92,7 @@ public class CreateModel : PageModel
                 "The database connection string is missing.");
 
         await using var connection =
-            new MySqlConnection(connectionString);
+            new NpgsqlConnection(connectionString);
 
         await connection.OpenAsync();
 
@@ -104,10 +104,11 @@ public class CreateModel : PageModel
             VALUES
                 (@activityNumber, @activityTypeId, @expectedParticipants,
                  @title, @description, @start, @end,
-                 @location, @organizer, @status);
+                 @location, @organizer, @status)
+            RETURNING activity_id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         Activity.ActivityNumber = $"ACT-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}"[..30];
         command.Parameters.AddWithValue("@activityNumber", Activity.ActivityNumber);
@@ -134,8 +135,7 @@ public class CreateModel : PageModel
                 ? DBNull.Value : Activity.Organizer.Trim());
         command.Parameters.AddWithValue("@status", Activity.Status);
 
-        await command.ExecuteNonQueryAsync();
-        var activityId = command.LastInsertedId;
+        var activityId = Convert.ToInt32(await command.ExecuteScalarAsync());
         await _audit.WriteChangeAsync(
             "Activities",
             "Create",
@@ -166,10 +166,10 @@ public class CreateModel : PageModel
         var items = new List<SelectListItem>();
         string connectionString = _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("The database connection string is missing.");
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        const string sql = "SELECT activity_type_id, type_name FROM activity_types WHERE is_active = 1 ORDER BY type_name;";
-        await using var command = new MySqlCommand(sql, connection);
+        const string sql = "SELECT activity_type_id, type_name FROM activity_types WHERE is_active = TRUE ORDER BY type_name;";
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {

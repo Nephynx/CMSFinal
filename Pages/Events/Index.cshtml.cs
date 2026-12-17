@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Events;
@@ -43,7 +43,7 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -53,15 +53,15 @@ public class IndexModel : PageModel
                    COUNT(CASE WHEN p.attendance_status <> 'Cancelled' THEN 1 END) AS participant_count
             FROM church_events e
             LEFT JOIN event_participants p ON p.event_id = e.event_id
-            WHERE (@search = '' OR e.title LIKE @pattern
-                   OR COALESCE(e.location, '') LIKE @pattern
-                   OR e.status LIKE @pattern)
+            WHERE (@search = '' OR e.title ILIKE @pattern
+                   OR COALESCE(e.location, '') ILIKE @pattern
+                   OR e.status ILIKE @pattern)
             GROUP BY e.event_id, e.title, e.description, e.start_datetime,
                      e.end_datetime, e.location, e.organizer, e.status,
                      e.event_type, e.capacity, e.registration_fee, e.registration_open
             ORDER BY e.start_datetime DESC;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@search", Search.Trim());
         command.Parameters.AddWithValue("@pattern", $"%{Search.Trim()}%");
 
@@ -89,7 +89,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         object? eventSnapshot = null;
@@ -105,7 +105,7 @@ public class IndexModel : PageModel
                 WHERE event_id = @id
                 FOR UPDATE;
                 """;
-            await using (var readEvent = new MySqlCommand(eventSql, connection, transaction))
+            await using (var readEvent = new NpgsqlCommand(eventSql, connection, transaction))
             {
                 readEvent.Parameters.AddWithValue("@id", id);
                 await using var reader = await readEvent.ExecuteReaderAsync();
@@ -133,7 +133,7 @@ public class IndexModel : PageModel
                 WHERE event_id = @id
                 ORDER BY participant_id;
                 """;
-            await using (var readParticipants = new MySqlCommand(participantsSql, connection, transaction))
+            await using (var readParticipants = new NpgsqlCommand(participantsSql, connection, transaction))
             {
                 readParticipants.Parameters.AddWithValue("@id", id);
                 await using var reader = await readParticipants.ExecuteReaderAsync();
@@ -149,14 +149,14 @@ public class IndexModel : PageModel
                 }
             }
 
-            await using (var child = new MySqlCommand(
+            await using (var child = new NpgsqlCommand(
                 "DELETE FROM event_participants WHERE event_id=@id;", connection, transaction))
             {
                 child.Parameters.AddWithValue("@id", id);
                 await child.ExecuteNonQueryAsync();
             }
 
-            await using var parent = new MySqlCommand(
+            await using var parent = new NpgsqlCommand(
                 "DELETE FROM church_events WHERE event_id=@id;", connection, transaction);
             parent.Parameters.AddWithValue("@id", id);
             var affected = await parent.ExecuteNonQueryAsync();
@@ -186,7 +186,7 @@ public class IndexModel : PageModel
         return RedirectToPage();
     }
 
-    private static object? ReadValue(MySqlDataReader reader, string columnName)
+    private static object? ReadValue(NpgsqlDataReader reader, string columnName)
     {
         var index = reader.GetOrdinal(columnName);
         return reader.IsDBNull(index) ? null : reader.GetValue(index);

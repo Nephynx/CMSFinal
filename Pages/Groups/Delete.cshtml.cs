@@ -2,7 +2,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Groups;
@@ -29,7 +29,7 @@ public class DeleteModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -41,7 +41,7 @@ public class DeleteModel : PageModel
             GROUP BY g.group_id, g.group_name;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -65,7 +65,7 @@ public class DeleteModel : PageModel
             throw new InvalidOperationException("The signed-in user ID is missing.");
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         object? previousValue = null;
@@ -79,7 +79,7 @@ public class DeleteModel : PageModel
                 WHERE group_id = @id
                 FOR UPDATE;
                 """;
-            await using (var snapshot = new MySqlCommand(
+            await using (var snapshot = new NpgsqlCommand(
                 snapshotSql, connection, transaction))
             {
                 snapshot.Parameters.AddWithValue("@id", id);
@@ -106,7 +106,7 @@ public class DeleteModel : PageModel
                 WHERE group_id = @id
                 ORDER BY member_id;
                 """;
-            await using (var members = new MySqlCommand(
+            await using (var members = new NpgsqlCommand(
                 membersSql, connection, transaction))
             {
                 members.Parameters.AddWithValue("@id", id);
@@ -121,7 +121,7 @@ public class DeleteModel : PageModel
                     removed_by_user_id = @userId
                 WHERE group_id = @id AND removed_at IS NULL;
                 """;
-            await using (var closeHistory = new MySqlCommand(
+            await using (var closeHistory = new NpgsqlCommand(
                 closeHistorySql, connection, transaction))
             {
                 closeHistory.Parameters.AddWithValue("@id", id);
@@ -129,7 +129,7 @@ public class DeleteModel : PageModel
                 await closeHistory.ExecuteNonQueryAsync();
             }
 
-            await using var delete = new MySqlCommand(
+            await using var delete = new NpgsqlCommand(
                 "DELETE FROM church_groups WHERE group_id = @id;",
                 connection,
                 transaction);

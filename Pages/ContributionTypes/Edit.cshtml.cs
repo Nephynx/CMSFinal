@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.ContributionTypes;
 
@@ -24,7 +24,7 @@ public class EditModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -33,7 +33,7 @@ public class EditModel : PageModel
             WHERE contribution_type_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
 
@@ -63,7 +63,7 @@ public class EditModel : PageModel
         if (!ModelState.IsValid)
             return Page();
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -73,7 +73,7 @@ public class EditModel : PageModel
             WHERE contribution_type_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@name", TypeName);
         command.Parameters.AddWithValue("@description",
             (object?)Description ?? DBNull.Value);
@@ -84,7 +84,7 @@ public class EditModel : PageModel
             if (await command.ExecuteNonQueryAsync() == 0)
                 return NotFound();
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             ModelState.AddModelError(nameof(TypeName),
                 "A contribution type with this name already exists.");

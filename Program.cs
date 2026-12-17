@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -97,14 +97,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 return;
             }
 
-            await using var connection = new MySqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync(context.HttpContext.RequestAborted);
             const string sql = """
                 SELECT security_stamp, is_active
                 FROM users
                 WHERE user_id = @userId;
                 """;
-            await using var command = new MySqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
             command.Parameters.AddWithValue("@userId", userId);
             await using var reader = await command.ExecuteReaderAsync(context.HttpContext.RequestAborted);
 

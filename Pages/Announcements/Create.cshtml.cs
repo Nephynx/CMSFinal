@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 
@@ -70,7 +70,7 @@ public class CreateModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -81,7 +81,7 @@ public class CreateModel : PageModel
             """;
 
         await using var transaction = await connection.BeginTransactionAsync();
-        await using var command = new MySqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("@title", announcement.Title.Trim());
         command.Parameters.AddWithValue("@content", content.Trim());
         command.Parameters.AddWithValue(

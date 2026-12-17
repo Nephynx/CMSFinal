@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 using System.ComponentModel.DataAnnotations;
@@ -88,7 +88,7 @@ public class CreateModel : PageModel
             ?? throw new InvalidOperationException(
                 "DefaultConnection was not found.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -99,10 +99,11 @@ public class CreateModel : PageModel
             VALUES
                 (@title, @eventType, @description, @start, @end,
                  @location, @organizer, @capacity, @registrationFee,
-                 @registrationOpen, @status);
+                 @registrationOpen, @status)
+            RETURNING event_id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@title", Event.Title.Trim());
         command.Parameters.AddWithValue("@eventType", (object?)Event.EventType?.Trim() ?? DBNull.Value);
         command.Parameters.AddWithValue("@description",
@@ -119,12 +120,12 @@ public class CreateModel : PageModel
         command.Parameters.AddWithValue("@registrationOpen", Event.RegistrationOpen);
         command.Parameters.AddWithValue("@status", Event.Status);
 
-        await command.ExecuteNonQueryAsync();
+        var eventId = Convert.ToInt32(await command.ExecuteScalarAsync());
         await _audit.WriteChangeAsync(
             "Events",
             "Create",
             $"Created event '{Event.Title.Trim()}'.",
-            command.LastInsertedId.ToString(),
+            eventId.ToString(),
             null,
             new
             {

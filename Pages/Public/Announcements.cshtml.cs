@@ -1,6 +1,6 @@
 
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Public;
 
@@ -41,19 +41,19 @@ public class AnnouncementsModel : PageModel
 
     public async Task OnGetAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string announcementSql = """
             SELECT title, content, author, publish_date
             FROM church_announcements
             WHERE status = 'Published'
-              AND (publish_date IS NULL OR publish_date <= NOW())
+              AND (publish_date IS NULL OR publish_date <= CURRENT_TIMESTAMP)
             ORDER BY COALESCE(publish_date, created_at) DESC;
             """;
 
         await using (var command =
-            new MySqlCommand(announcementSql, connection))
+            new NpgsqlCommand(announcementSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
@@ -78,12 +78,12 @@ public class AnnouncementsModel : PageModel
                    end_datetime, location, organizer
             FROM church_activities
             WHERE status = 'Scheduled'
-              AND start_datetime >= NOW()
+              AND start_datetime >= CURRENT_TIMESTAMP
             ORDER BY start_datetime ASC;
             """;
 
         await using (var command =
-            new MySqlCommand(eventSql, connection))
+            new NpgsqlCommand(eventSql, connection))
         await using (var reader = await command.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Account;
@@ -98,13 +98,13 @@ public class LoginModel : PageModel
             return Page();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = """
             SELECT user_id, username, full_name, password_hash, role, security_stamp, is_active
             FROM users WHERE username = @username LIMIT 1;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@username", Username);
         await using var reader = await command.ExecuteReaderAsync();
 
@@ -174,7 +174,7 @@ public class LoginModel : PageModel
             return;
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
 
@@ -182,7 +182,7 @@ public class LoginModel : PageModel
             INSERT IGNORE INTO users
                 (username, full_name, password_hash, role, is_active, created_at)
             VALUES
-                (@username, @fullName, @passwordHash, @role, 1, CURRENT_TIMESTAMP);
+                (@username, @fullName, @passwordHash, @role, TRUE, CURRENT_TIMESTAMP);
             """;
 
         var hasher = new PasswordHasher<LoginModel>();
@@ -192,7 +192,7 @@ public class LoginModel : PageModel
                 ? configuredDemoPassword!
                 : RoleDemoPassword(account.Role);
             var passwordHash = hasher.HashPassword(this, demoPassword);
-            await using var command = new MySqlCommand(sql, connection, transaction);
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
             command.Parameters.AddWithValue("@username", account.Username);
             command.Parameters.AddWithValue("@fullName", account.FullName);
             command.Parameters.AddWithValue("@passwordHash", passwordHash);
@@ -201,7 +201,7 @@ public class LoginModel : PageModel
 
             if (!isDevelopment)
             {
-                await using var lookup = new MySqlCommand(
+                await using var lookup = new NpgsqlCommand(
                     "SELECT password_hash FROM users WHERE username = @username LIMIT 1;",
                     connection,
                     transaction);
@@ -211,7 +211,7 @@ public class LoginModel : PageModel
                     && hasher.VerifyHashedPassword(this, existingHash, demoPassword)
                         == PasswordVerificationResult.Failed)
                 {
-                    await using var update = new MySqlCommand(
+                    await using var update = new NpgsqlCommand(
                         "UPDATE users SET password_hash = @passwordHash, security_stamp = @securityStamp WHERE username = @username;",
                         connection,
                         transaction);
@@ -240,15 +240,15 @@ public class LoginModel : PageModel
         if (!_environment.IsDevelopment() && !IsDemoDeployment)
             return;
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = """
             SELECT username, role
             FROM users
-            WHERE is_active = 1
+            WHERE is_active = TRUE
             ORDER BY username;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -284,9 +284,9 @@ public class LoginModel : PageModel
 
     private async Task<int> UserCountAsync()
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using var command = new MySqlCommand("SELECT COUNT(*) FROM users;", connection);
+        await using var command = new NpgsqlCommand("SELECT COUNT(*) FROM users;", connection);
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 }

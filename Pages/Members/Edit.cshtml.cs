@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 using System.Text.Json;
@@ -35,7 +35,7 @@ public class EditModel : PageModel
                 "The database connection string is missing.");
 
         await using var connection =
-            new MySqlConnection(connectionString);
+            new NpgsqlConnection(connectionString);
 
         await connection.OpenAsync();
 
@@ -50,7 +50,7 @@ public class EditModel : PageModel
             WHERE member_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -116,7 +116,7 @@ public class EditModel : PageModel
         try
         {
             await using var connection =
-                new MySqlConnection(connectionString);
+                new NpgsqlConnection(connectionString);
 
             await connection.OpenAsync();
 
@@ -128,7 +128,7 @@ public class EditModel : PageModel
                 FROM members WHERE member_id = @id;
                 """;
             object previousValue;
-            await using (var snapshot = new MySqlCommand(snapshotSql, connection))
+            await using (var snapshot = new NpgsqlCommand(snapshotSql, connection))
             {
                 snapshot.Parameters.AddWithValue("@id", id);
                 await using var reader = await snapshot.ExecuteReaderAsync();
@@ -175,7 +175,7 @@ public class EditModel : PageModel
                 """;
 
             await using var command =
-                new MySqlCommand(sql, connection);
+                new NpgsqlCommand(sql, connection);
 
             command.Parameters.AddWithValue(
                 "@membershipNumber", Input.MembershipNumber.Trim());
@@ -220,7 +220,7 @@ public class EditModel : PageModel
 
             if (rowsAffected == 0)
             {
-                await using var checkCommand = new MySqlCommand(
+                await using var checkCommand = new NpgsqlCommand(
                     "SELECT COUNT(*) FROM members WHERE member_id = @id;",
                     connection);
 
@@ -263,7 +263,7 @@ public class EditModel : PageModel
             return RedirectToPage(
                 "/Members/Details", new { id });
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             MemberTypes = await LoadMemberTypesAsync();
             ModelState.AddModelError(
@@ -272,7 +272,7 @@ public class EditModel : PageModel
 
             return Page();
         }
-        catch (MySqlException)
+        catch (PostgresException)
         {
             MemberTypes = await LoadMemberTypesAsync();
             ErrorMessage =
@@ -287,17 +287,17 @@ public class EditModel : PageModel
         var items = new List<SelectListItem>();
         string connectionString = _configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("The database connection string is missing.");
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        const string sql = "SELECT member_type_id, type_name FROM member_types WHERE is_active=1 ORDER BY type_name;";
-        await using var command = new MySqlCommand(sql, connection);
+        const string sql = "SELECT member_type_id, type_name FROM member_types WHERE is_active=TRUE ORDER BY type_name;";
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             items.Add(new SelectListItem(reader.GetString("type_name"), reader.GetInt32("member_type_id").ToString()));
         return items;
     }
 
-    private static object? ReadNullableValue(MySqlDataReader reader, string columnName)
+    private static object? ReadNullableValue(NpgsqlDataReader reader, string columnName)
     {
         var ordinal = reader.GetOrdinal(columnName);
         return reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);

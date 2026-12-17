@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.ContributionTypes;
 
@@ -25,10 +25,10 @@ public class DeleteModel : PageModel
 
     public async Task<IActionResult> OnPostAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
-        await using (var countCommand = new MySqlCommand(
+        await using (var countCommand = new NpgsqlCommand(
             "SELECT COUNT(*) FROM contributions WHERE contribution_type_id = @id;",
             connection))
         {
@@ -44,7 +44,7 @@ public class DeleteModel : PageModel
             return RedirectToPage("/ContributionTypes/Index");
         }
 
-        await using var deleteCommand = new MySqlCommand(
+        await using var deleteCommand = new NpgsqlCommand(
             "DELETE FROM contribution_types WHERE contribution_type_id = @id;",
             connection);
         deleteCommand.Parameters.AddWithValue("@id", id);
@@ -58,7 +58,7 @@ public class DeleteModel : PageModel
 
     private async Task<bool> LoadAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -71,7 +71,7 @@ public class DeleteModel : PageModel
             GROUP BY ct.contribution_type_id, ct.type_name, ct.description;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
 

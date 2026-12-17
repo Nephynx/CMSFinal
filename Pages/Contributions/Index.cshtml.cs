@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 using System.Text.Json;
 
@@ -64,7 +64,7 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync()
     {
-        await using var connection = new MySqlConnection(
+        await using var connection = new NpgsqlConnection(
             _configuration.GetConnectionString("DefaultConnection"));
 
         await connection.OpenAsync();
@@ -74,7 +74,7 @@ public class IndexModel : PageModel
             FROM contribution_types
             ORDER BY type_name";
 
-        await using (var typeCommand = new MySqlCommand(typeSql, connection))
+        await using (var typeCommand = new NpgsqlCommand(typeSql, connection))
         await using (var typeReader = await typeCommand.ExecuteReaderAsync())
         {
             while (await typeReader.ReadAsync())
@@ -93,16 +93,16 @@ public class IndexModel : PageModel
             INNER JOIN members m ON c.member_id = m.member_id
             WHERE
                 (@search = ''
-                    OR c.receipt_number LIKE @keyword
-                    OR m.first_name LIKE @keyword
-                    OR m.last_name LIKE @keyword
-                    OR CONCAT(m.first_name, ' ', m.last_name) LIKE @keyword)
+                    OR c.receipt_number ILIKE @keyword
+                    OR m.first_name ILIKE @keyword
+                    OR m.last_name ILIKE @keyword
+                    OR CONCAT(m.first_name, ' ', m.last_name) ILIKE @keyword)
                 AND (@type IS NULL OR c.contribution_type_id = @type)
                 AND (@paymentMethod = '' OR c.payment_method = @paymentMethod)
                 AND (@startDate IS NULL OR c.contribution_date >= @startDate)
-                AND (@endDate IS NULL OR c.contribution_date < DATE_ADD(@endDate, INTERVAL 1 DAY))";
+                AND (@endDate IS NULL OR c.contribution_date < @endDate + INTERVAL '1 day')";
 
-        await using (var countCommand = new MySqlCommand(countSql, connection))
+        await using (var countCommand = new NpgsqlCommand(countSql, connection))
         {
             AddFilterParameters(countCommand);
 
@@ -116,16 +116,16 @@ public class IndexModel : PageModel
             INNER JOIN members m ON c.member_id = m.member_id
             WHERE
                 (@search = ''
-                    OR c.receipt_number LIKE @keyword
-                    OR m.first_name LIKE @keyword
-                    OR m.last_name LIKE @keyword
-                    OR CONCAT(m.first_name, ' ', m.last_name) LIKE @keyword)
+                    OR c.receipt_number ILIKE @keyword
+                    OR m.first_name ILIKE @keyword
+                    OR m.last_name ILIKE @keyword
+                    OR CONCAT(m.first_name, ' ', m.last_name) ILIKE @keyword)
                 AND (@type IS NULL OR c.contribution_type_id = @type)
                 AND (@paymentMethod = '' OR c.payment_method = @paymentMethod)
                 AND (@startDate IS NULL OR c.contribution_date >= @startDate)
-                AND (@endDate IS NULL OR c.contribution_date < DATE_ADD(@endDate, INTERVAL 1 DAY))";
+                AND (@endDate IS NULL OR c.contribution_date < @endDate + INTERVAL '1 day')";
 
-        await using (var totalCommand = new MySqlCommand(totalSql, connection))
+        await using (var totalCommand = new NpgsqlCommand(totalSql, connection))
         {
             AddFilterParameters(totalCommand);
             FilteredTotal = Convert.ToDecimal(
@@ -139,7 +139,7 @@ public class IndexModel : PageModel
                 c.contribution_id,
                 c.receipt_number,
                 CONCAT(m.first_name, ' ',
-                    IFNULL(CONCAT(m.middle_name, ' '), ''),
+                    COALESCE(CONCAT(m.middle_name, ' '), ''),
                     m.last_name) AS member_name,
                 ct.type_name,
                 c.amount,
@@ -152,18 +152,18 @@ public class IndexModel : PageModel
                 ON c.contribution_type_id = ct.contribution_type_id
             WHERE
                 (@search = ''
-                    OR c.receipt_number LIKE @keyword
-                    OR m.first_name LIKE @keyword
-                    OR m.last_name LIKE @keyword
-                    OR CONCAT(m.first_name, ' ', m.last_name) LIKE @keyword)
+                    OR c.receipt_number ILIKE @keyword
+                    OR m.first_name ILIKE @keyword
+                    OR m.last_name ILIKE @keyword
+                    OR CONCAT(m.first_name, ' ', m.last_name) ILIKE @keyword)
                 AND (@type IS NULL OR c.contribution_type_id = @type)
                 AND (@paymentMethod = '' OR c.payment_method = @paymentMethod)
                 AND (@startDate IS NULL OR c.contribution_date >= @startDate)
-                AND (@endDate IS NULL OR c.contribution_date < DATE_ADD(@endDate, INTERVAL 1 DAY))
+                AND (@endDate IS NULL OR c.contribution_date < @endDate + INTERVAL '1 day')
             ORDER BY c.contribution_date DESC
             LIMIT @pageSize OFFSET @offset";
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         AddFilterParameters(command);
         command.Parameters.AddWithValue("@pageSize", PageSize);
@@ -187,7 +187,7 @@ public class IndexModel : PageModel
         }
     }
 
-    private void AddFilterParameters(MySqlCommand command)
+    private void AddFilterParameters(NpgsqlCommand command)
     {
         string search = SearchTerm?.Trim() ?? "";
 
@@ -204,7 +204,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnGetExportCsvAsync()
     {
-        await using var connection = new MySqlConnection(
+        await using var connection = new NpgsqlConnection(
             _configuration.GetConnectionString("DefaultConnection"));
 
         await connection.OpenAsync();
@@ -213,7 +213,7 @@ public class IndexModel : PageModel
             SELECT
                 c.receipt_number,
                 CONCAT(m.first_name, ' ',
-                    IFNULL(CONCAT(m.middle_name, ' '), ''),
+                    COALESCE(CONCAT(m.middle_name, ' '), ''),
                     m.last_name) AS member_name,
                 ct.type_name,
                 c.amount,
@@ -228,17 +228,17 @@ public class IndexModel : PageModel
                 ON c.contribution_type_id = ct.contribution_type_id
             WHERE
                 (@search = ''
-                    OR c.receipt_number LIKE @keyword
-                    OR m.first_name LIKE @keyword
-                    OR m.last_name LIKE @keyword
-                    OR CONCAT(m.first_name, ' ', m.last_name) LIKE @keyword)
+                    OR c.receipt_number ILIKE @keyword
+                    OR m.first_name ILIKE @keyword
+                    OR m.last_name ILIKE @keyword
+                    OR CONCAT(m.first_name, ' ', m.last_name) ILIKE @keyword)
                 AND (@type IS NULL OR c.contribution_type_id = @type)
                 AND (@paymentMethod = '' OR c.payment_method = @paymentMethod)
                 AND (@startDate IS NULL OR c.contribution_date >= @startDate)
-                AND (@endDate IS NULL OR c.contribution_date < DATE_ADD(@endDate, INTERVAL 1 DAY))
+                AND (@endDate IS NULL OR c.contribution_date < @endDate + INTERVAL '1 day')
             ORDER BY c.contribution_date DESC";
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
 
         AddFilterParameters(command);
 
@@ -293,7 +293,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
-        await using var connection = new MySqlConnection(
+        await using var connection = new NpgsqlConnection(
             _configuration.GetConnectionString("DefaultConnection"));
 
         await connection.OpenAsync();
@@ -305,7 +305,7 @@ public class IndexModel : PageModel
             """;
         object snapshotValue;
         string receiptNumber;
-        await using (var snapshot = new MySqlCommand(snapshotSql, connection))
+        await using (var snapshot = new NpgsqlCommand(snapshotSql, connection))
         {
             snapshot.Parameters.AddWithValue("@id", id);
             await using var reader = await snapshot.ExecuteReaderAsync();
@@ -326,7 +326,7 @@ public class IndexModel : PageModel
         }
 
         const string sql = "DELETE FROM contributions WHERE contribution_id = @id";
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         if (await command.ExecuteNonQueryAsync() != 1)

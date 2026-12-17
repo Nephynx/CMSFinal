@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Members;
 
@@ -95,7 +95,7 @@ public class DetailsModel : PageModel
                 "The database connection string is missing.");
 
         await using var connection =
-            new MySqlConnection(connectionString);
+            new NpgsqlConnection(connectionString);
 
         await connection.OpenAsync();
 
@@ -111,7 +111,7 @@ public class DetailsModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(memberSql, connection))
+            new NpgsqlCommand(memberSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -154,7 +154,7 @@ public class DetailsModel : PageModel
         const string memberTypeSql = "SELECT type_name FROM member_types WHERE member_type_id=@typeId;";
         if (Member.MemberTypeId.HasValue)
         {
-            await using var typeCommand = new MySqlCommand(memberTypeSql, connection);
+            await using var typeCommand = new NpgsqlCommand(memberTypeSql, connection);
             typeCommand.Parameters.AddWithValue("@typeId", Member.MemberTypeId.Value);
             Member.MemberTypeName = Convert.ToString(await typeCommand.ExecuteScalarAsync());
         }
@@ -169,7 +169,7 @@ public class DetailsModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(categorySql, connection))
+            new NpgsqlCommand(categorySql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -193,7 +193,7 @@ public class DetailsModel : PageModel
             """;
 
         await using (var command =
-            new MySqlCommand(groupSql, connection))
+            new NpgsqlCommand(groupSql, connection))
         {
             command.Parameters.AddWithValue("@id", id);
 
@@ -213,7 +213,7 @@ public class DetailsModel : PageModel
     }
 
     private async Task LoadGroupAssignmentHistoryAsync(
-        MySqlConnection connection,
+        NpgsqlConnection connection,
         int memberId)
     {
         const string sql = """
@@ -232,7 +232,7 @@ public class DetailsModel : PageModel
                      assignment_history.history_id DESC;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@memberId", memberId);
         await using var reader = await command.ExecuteReaderAsync();
 
@@ -255,7 +255,7 @@ public class DetailsModel : PageModel
         }
     }
 
-    private async Task LoadActivityParticipationAsync(MySqlConnection connection, int memberId)
+    private async Task LoadActivityParticipationAsync(NpgsqlConnection connection, int memberId)
     {
         const string sql = """
             SELECT a.title, a.start_datetime, a.location, p.status
@@ -264,7 +264,7 @@ public class DetailsModel : PageModel
             WHERE p.member_id = @memberId
             ORDER BY a.start_datetime DESC;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@memberId", memberId);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -280,7 +280,7 @@ public class DetailsModel : PageModel
         }
     }
 
-    private async Task LoadActivityHistoryAsync(MySqlConnection connection, int memberId)
+    private async Task LoadActivityHistoryAsync(NpgsqlConnection connection, int memberId)
     {
         ActivityHistory = [];
 
@@ -294,7 +294,7 @@ public class DetailsModel : PageModel
             ORDER BY a.start_datetime DESC;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@memberId", memberId);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -313,7 +313,7 @@ public class DetailsModel : PageModel
         }
     }
 
-    private async Task LoadContributionHistoryAsync(MySqlConnection connection, int memberId)
+    private async Task LoadContributionHistoryAsync(NpgsqlConnection connection, int memberId)
     {
         ContributionHistory = [];
 
@@ -331,7 +331,7 @@ public class DetailsModel : PageModel
             ORDER BY c.contribution_date DESC;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@memberId", memberId);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -350,7 +350,7 @@ public class DetailsModel : PageModel
         }
     }
 
-    private async Task LoadEventHistoryAsync(MySqlConnection connection, int memberId)
+    private async Task LoadEventHistoryAsync(NpgsqlConnection connection, int memberId)
     {
         const string sql = """
             SELECT e.title, e.start_datetime, e.location, p.attendance_status
@@ -359,7 +359,7 @@ public class DetailsModel : PageModel
             WHERE p.member_id=@memberId
             ORDER BY e.start_datetime DESC;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@memberId", memberId);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())

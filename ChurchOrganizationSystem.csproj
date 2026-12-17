@@ -13,16 +13,12 @@
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
 
     <!-- The isolated demo needs its own setting file; a production publish does not. -->
-    <Content Update="appsettings.Demo.json"
-             CopyToPublishDirectory="PreserveNewest"
-             Condition="'$(PublishDemoSettings)' == 'true'" />
-    <Content Update="appsettings.Demo.json"
-             CopyToPublishDirectory="Never"
-             Condition="'$(PublishDemoSettings)' != 'true'" />
+    <Content Update="appsettings.Demo.json" CopyToPublishDirectory="PreserveNewest" Condition="'$(PublishDemoSettings)' == 'true'" />
+    <Content Update="appsettings.Demo.json" CopyToPublishDirectory="Never" Condition="'$(PublishDemoSettings)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
   </ItemGroup>
 
 </Project>

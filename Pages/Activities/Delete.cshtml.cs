@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Activities;
@@ -31,7 +31,7 @@ public class DeleteModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
 
@@ -55,7 +55,7 @@ public class DeleteModel : PageModel
                 WHERE activity_id = @id
                 ORDER BY member_id;
                 """;
-            await using (var command = new MySqlCommand(participantsSql, connection, transaction))
+            await using (var command = new NpgsqlCommand(participantsSql, connection, transaction))
             {
                 command.Parameters.AddWithValue("@id", id);
                 await using var reader = await command.ExecuteReaderAsync();
@@ -76,7 +76,7 @@ public class DeleteModel : PageModel
                 WHERE activity_id = @id
                 ORDER BY member_id;
                 """;
-            await using (var command = new MySqlCommand(attendanceSql, connection, transaction))
+            await using (var command = new NpgsqlCommand(attendanceSql, connection, transaction))
             {
                 command.Parameters.AddWithValue("@id", id);
                 await using var reader = await command.ExecuteReaderAsync();
@@ -94,7 +94,7 @@ public class DeleteModel : PageModel
                 }
             }
 
-            await using var delete = new MySqlCommand(
+            await using var delete = new NpgsqlCommand(
                 "DELETE FROM church_activities WHERE activity_id = @id;",
                 connection,
                 transaction);
@@ -135,7 +135,7 @@ public class DeleteModel : PageModel
             ?? throw new InvalidOperationException(
                 "The database connection string is missing.");
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -146,7 +146,7 @@ public class DeleteModel : PageModel
             WHERE activity_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -175,15 +175,15 @@ public class DeleteModel : PageModel
         return true;
     }
 
-    private static object? ReadValue(MySqlDataReader reader, string columnName)
+    private static object? ReadValue(NpgsqlDataReader reader, string columnName)
     {
         var index = reader.GetOrdinal(columnName);
         return reader.IsDBNull(index) ? null : reader.GetValue(index);
     }
 
     private static async Task<ActivityRow?> LoadForDeleteAsync(
-        MySqlConnection connection,
-        MySqlTransaction transaction,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
         int id)
     {
         const string sql = """
@@ -195,7 +195,7 @@ public class DeleteModel : PageModel
             FOR UPDATE;
             """;
 
-        await using var command = new MySqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
         if (!await reader.ReadAsync())

@@ -1,7 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.Categories;
 
@@ -23,7 +23,7 @@ public class DeleteModel : PageModel
     {
         string connectionString = GetConnectionString();
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -36,7 +36,7 @@ public class DeleteModel : PageModel
             GROUP BY c.category_id, c.category_name, c.description;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -56,7 +56,7 @@ public class DeleteModel : PageModel
     {
         string connectionString = GetConnectionString();
 
-        await using var connection = new MySqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -64,7 +64,7 @@ public class DeleteModel : PageModel
             WHERE category_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         int affectedRows = await command.ExecuteNonQueryAsync();

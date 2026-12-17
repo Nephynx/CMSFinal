@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Pages;
 using ChurchOrganizationSystem.Services;
 
@@ -44,7 +44,7 @@ public class EditModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         const string sql = """
@@ -53,7 +53,7 @@ public class EditModel : PageModel
             WHERE announcement_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -117,7 +117,7 @@ public class EditModel : PageModel
         if (Status != "Published")
             PublishDate = null;
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
 
@@ -128,7 +128,7 @@ public class EditModel : PageModel
             FOR UPDATE;
             """;
         await using (var currentStatusCommand =
-            new MySqlCommand(currentStatusSql, connection, transaction))
+            new NpgsqlCommand(currentStatusSql, connection, transaction))
         {
             currentStatusCommand.Parameters.AddWithValue("@id", id);
             var currentStatus = Convert.ToString(
@@ -151,7 +151,7 @@ public class EditModel : PageModel
                 WHERE announcement_id = @id;
                 """;
 
-            await using var command = new MySqlCommand(sql, connection, transaction);
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
             command.Parameters.AddWithValue("@title", Title);
             command.Parameters.AddWithValue("@content", AnnouncementContent);
             command.Parameters.AddWithValue(

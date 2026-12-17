@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using MySqlConnector;
+using Npgsql;
 
 namespace ChurchOrganizationSystem.Pages.ContributionTypes;
 
@@ -50,7 +50,7 @@ public class IndexModel : PageModel
 
         try
         {
-            await using var connection = new MySqlConnection(
+            await using var connection = new NpgsqlConnection(
                 _configuration.GetConnectionString("DefaultConnection"));
 
             await connection.OpenAsync();
@@ -62,7 +62,7 @@ public class IndexModel : PageModel
                     (@name, @description, TRUE);
                 """;
 
-            await using var command = new MySqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
             command.Parameters.AddWithValue("@name", TypeName);
             command.Parameters.AddWithValue(
                 "@description",
@@ -72,7 +72,7 @@ public class IndexModel : PageModel
 
             await command.ExecuteNonQueryAsync();
         }
-        catch (MySqlException ex) when (ex.Number == 1062)
+        catch (PostgresException ex) when (ex.SqlState == "23505")
         {
             ModelState.AddModelError(nameof(TypeName),
                 "This contribution type already exists.");
@@ -86,7 +86,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
     {
-        await using var connection = new MySqlConnection(
+        await using var connection = new NpgsqlConnection(
             _configuration.GetConnectionString("DefaultConnection"));
 
         await connection.OpenAsync();
@@ -97,7 +97,7 @@ public class IndexModel : PageModel
             WHERE contribution_type_id = @id;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@id", id);
         await command.ExecuteNonQueryAsync();
 
@@ -109,7 +109,7 @@ public class IndexModel : PageModel
     {
         Types.Clear();
 
-        await using var connection = new MySqlConnection(
+        await using var connection = new NpgsqlConnection(
             _configuration.GetConnectionString("DefaultConnection"));
 
         await connection.OpenAsync();
@@ -121,7 +121,7 @@ public class IndexModel : PageModel
             ORDER BY type_name;
             """;
 
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
 
         while (await reader.ReadAsync())

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Hosting;
-using MySqlConnector;
+using Npgsql;
 using ChurchOrganizationSystem.Services;
 
 namespace ChurchOrganizationSystem.Pages.Account;
@@ -78,9 +78,9 @@ public class UsersModel : PageModel
             return Page();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using (var check = new MySqlCommand("SELECT COUNT(*) FROM users WHERE username=@u;", connection))
+        await using (var check = new NpgsqlCommand("SELECT COUNT(*) FROM users WHERE username=@u;", connection))
         {
             check.Parameters.AddWithValue("@u", Username);
             if (Convert.ToInt32(await check.ExecuteScalarAsync()) > 0)
@@ -94,19 +94,20 @@ public class UsersModel : PageModel
         var hash = new PasswordHasher<UsersModel>().HashPassword(this, Password);
         const string sql = """
             INSERT INTO users (username, full_name, password_hash, role, is_active, created_at)
-            VALUES (@username, @name, @hash, @role, 1, CURRENT_TIMESTAMP);
+            VALUES (@username, @name, @hash, @role, TRUE, CURRENT_TIMESTAMP)
+            RETURNING user_id;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@username", Username);
         command.Parameters.AddWithValue("@name", FullName);
         command.Parameters.AddWithValue("@hash", hash);
         command.Parameters.AddWithValue("@role", Role);
-        await command.ExecuteNonQueryAsync();
+        var userId = Convert.ToInt32(await command.ExecuteScalarAsync());
         await _audit.WriteChangeAsync(
             "User Management",
             "Create User",
             $"Created {Role} account '{Username}'.",
-            command.LastInsertedId.ToString(),
+            userId.ToString(),
             null,
             new
             {
@@ -131,10 +132,10 @@ public class UsersModel : PageModel
             return RedirectToPage();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         string? previousRole;
-        await using (var read = new MySqlCommand("SELECT role FROM users WHERE user_id=@id;", connection))
+        await using (var read = new NpgsqlCommand("SELECT role FROM users WHERE user_id=@id;", connection))
         {
             read.Parameters.AddWithValue("@id", id);
             previousRole = Convert.ToString(await read.ExecuteScalarAsync());
@@ -149,7 +150,7 @@ public class UsersModel : PageModel
             SET role = @role, security_stamp = @securityStamp
             WHERE user_id = @id;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("@role", role);
         command.Parameters.AddWithValue("@securityStamp", Guid.NewGuid().ToString("N"));
         command.Parameters.AddWithValue("@id", id);
@@ -192,12 +193,12 @@ public class UsersModel : PageModel
             return Page();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
 
         string previousUsername;
         string previousFullName;
-        await using (var read = new MySqlCommand(
+        await using (var read = new NpgsqlCommand(
             "SELECT username, full_name FROM users WHERE user_id=@id;",
             connection))
         {
@@ -209,7 +210,7 @@ public class UsersModel : PageModel
             previousFullName = reader.GetString("full_name");
         }
 
-        await using (var check = new MySqlCommand(
+        await using (var check = new NpgsqlCommand(
             "SELECT COUNT(*) FROM users WHERE username=@username AND user_id<>@id;",
             connection))
         {
@@ -238,7 +239,7 @@ public class UsersModel : PageModel
                 security_stamp=@securityStamp
             WHERE user_id=@id;
             """;
-        await using var update = new MySqlCommand(updateSql, connection);
+        await using var update = new NpgsqlCommand(updateSql, connection);
         update.Parameters.AddWithValue("@username", editUsername);
         update.Parameters.AddWithValue("@fullName", editFullName);
         update.Parameters.AddWithValue("@passwordHash",
@@ -278,11 +279,11 @@ public class UsersModel : PageModel
             return RedirectToPage();
         }
 
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         string username;
         bool wasActive;
-        await using (var read = new MySqlCommand(
+        await using (var read = new NpgsqlCommand(
             "SELECT username, is_active FROM users WHERE user_id=@id;",
             connection))
         {
@@ -304,11 +305,11 @@ public class UsersModel : PageModel
 
         const string updateSql = """
             UPDATE users
-            SET is_active = IF(is_active = 1, 0, 1),
+            SET is_active = CASE WHEN is_active THEN FALSE ELSE TRUE END,
                 security_stamp = @securityStamp
             WHERE user_id = @id;
             """;
-        await using var update = new MySqlCommand(updateSql, connection);
+        await using var update = new NpgsqlCommand(updateSql, connection);
         update.Parameters.AddWithValue("@securityStamp", Guid.NewGuid().ToString("N"));
         update.Parameters.AddWithValue("@id", id);
         await update.ExecuteNonQueryAsync();
@@ -326,13 +327,13 @@ public class UsersModel : PageModel
     private async Task LoadUsersAsync()
     {
         Users.Clear();
-        await using var connection = new MySqlConnection(ConnectionString);
+        await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         const string sql = """
             SELECT user_id, username, full_name, role, is_active
             FROM users ORDER BY username;
             """;
-        await using var command = new MySqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
