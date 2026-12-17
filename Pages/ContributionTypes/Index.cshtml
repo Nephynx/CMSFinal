@@ -1,0 +1,107 @@
+@page
+@model ChurchOrganizationSystem.Pages.ContributionTypes.IndexModel
+
+@{
+    ViewData["Title"] = "Contribution Types";
+}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+        <h1>Contribution Types</h1>
+        <p class="text-muted mb-0">Manage the types of contributions accepted by the organization.</p>
+    </div>
+</div>
+
+@if (TempData["Message"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h5>Add Contribution Type</h5>
+
+        <form method="post" asp-page-handler="Add">
+            <div class="mb-3">
+                <label asp-for="TypeName" class="form-label">
+                    Type Name
+                </label>
+                <input asp-for="TypeName" class="form-control"
+                       maxlength="100" required />
+                <span asp-validation-for="TypeName"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label">
+                    Description
+                </label>
+                <input asp-for="Description" class="form-control"
+                       maxlength="255" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Add Type
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th class="text-end text-nowrap">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Types)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.Description</td>
+                <td>
+                    @(item.IsActive ? "Active" : "Inactive")
+                </td>
+                <td class="text-end text-nowrap">
+                    <div class="d-inline-flex flex-nowrap align-items-center gap-2">
+                        <form method="post"
+                              asp-page-handler="Toggle"
+                              asp-route-id="@item.Id"
+                              class="mb-0"
+                              onsubmit="return confirm('Change this type status?');">
+                            <button type="submit"
+                                    class="btn btn-sm @(item.IsActive ? "btn-outline-warning" : "btn-outline-success")">
+                                @(item.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </form>
+                        <a asp-page="/ContributionTypes/Edit"
+                           asp-route-id="@item.Id"
+                           class="btn btn-sm btn-outline-primary">
+                            Edit
+                        </a>
+                        <a asp-page="/ContributionTypes/Delete"
+                           asp-route-id="@item.Id"
+                           class="btn btn-sm btn-outline-danger">
+                            Delete
+                        </a>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<a asp-page="/Contributions/Index" class="btn btn-outline-primary">
+    View Contributions
+</a>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

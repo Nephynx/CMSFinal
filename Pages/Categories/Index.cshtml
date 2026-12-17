@@ -1,0 +1,315 @@
+@page
+@model ChurchOrganizationSystem.Pages.Categories.IndexModel
+
+@{
+    ViewData["Title"] = "Manage Categories";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1>Manage Categories</h1>
+        <p class="text-muted mb-0">
+            Create categories and manage which members belong to each one.
+        </p>
+    </div>
+</div>
+
+@if (TempData["CategoryMessage"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+@if (TempData["CategoryError"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<div class="card mb-4">
+    <div class="card-header">
+        <strong>Add Category</strong>
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="CreateCategory">
+            <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
+
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label for="NewCategoryName" class="form-label">
+                        Category Name
+                    </label>
+                    <input id="NewCategoryName" name="NewCategoryName" class="form-control" maxlength="100" required />
+                </div>
+
+                <div class="col-md-5">
+                    <label for="NewCategoryDescription" class="form-label">
+                        Description
+                    </label>
+                    <input id="NewCategoryDescription" name="NewCategoryDescription" class="form-control"
+                           maxlength="255" />
+                </div>
+
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        Add Category
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Categories.Count == 0)
+{
+    <div class="alert alert-info">
+        No categories exist yet. Add a category above to begin assigning members.
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header">
+            <strong>Assign Members to a Category</strong>
+        </div>
+
+        <div class="card-body">
+            <form method="get" asp-page="/Categories/Index" class="mb-4">
+                <label for="categoryId" class="form-label">
+                    Select Category
+                </label>
+                <select id="categoryId" name="categoryId" class="form-select" onchange="this.form.submit()">
+                    @foreach (var category in Model.Categories)
+                    {
+                        if (category.CategoryId == Model.SelectedCategoryId)
+                        {
+                            <option value="@category.CategoryId" selected>
+                                @category.CategoryName
+                            </option>
+                        }
+                        else
+                        {
+                            <option value="@category.CategoryId">
+                                @category.CategoryName
+                            </option>
+                        }
+                    }
+                </select>
+                <noscript>
+                    <button type="submit" class="btn btn-secondary mt-2">
+                        Load Category
+                    </button>
+                </noscript>
+            </form>
+
+            @{
+                var selectedCategory = Model.Categories.FirstOrDefault(
+                    c => c.CategoryId == Model.SelectedCategoryId);
+            }
+
+            @if (selectedCategory is not null)
+            {
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h4>@selectedCategory.CategoryName</h4>
+                        @if (!string.IsNullOrWhiteSpace(selectedCategory.Description))
+                        {
+                            <p class="text-muted mb-0">@selectedCategory.Description</p>
+                        }
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a asp-page="/Categories/Edit" asp-route-id="@selectedCategory.CategoryId"
+                           class="btn btn-outline-primary">
+                            Edit Category
+                        </a>
+                        <a asp-page="/Categories/Delete" asp-route-id="@selectedCategory.CategoryId"
+                           class="btn btn-outline-danger">
+                            Delete Category
+                        </a>
+                    </div>
+                </div>
+            }
+
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-6">
+                    <label for="memberSearch" class="form-label">
+                        Search Members
+                    </label>
+                    <input id="memberSearch" type="search" class="form-control"
+                           placeholder="Name or membership number..." />
+                </div>
+
+                <div class="col-md-3">
+                    <label for="memberFilter" class="form-label">
+                        Filter
+                    </label>
+                    <select id="memberFilter" class="form-select">
+                        <option value="all">All Members</option>
+                        <option value="assigned">Assigned</option>
+                        <option value="unassigned">Not Assigned</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="border rounded p-2">
+                        <div class="small text-muted">Currently assigned</div>
+                        <strong>
+                            <span id="assignedCount">@Model.AssignedCount</span>
+                            / @Model.TotalMemberCount members
+                        </strong>
+                        <div class="small text-muted">
+                            Selected: <span id="selectedCount">@Model.AssignedCount</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if (Model.TotalMemberCount == 0)
+            {
+                <div class="alert alert-info">
+                    There are no members to assign. Add members first.
+                </div>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="SaveAssignments" asp-route-categoryId="@Model.SelectedCategoryId">
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">
+                            Check a member to assign them to this category.
+                            Uncheck to remove them.
+                        </span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th style="width: 70px;">Assigned</th>
+                                    <th>Member</th>
+                                    <th>Membership Number</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="memberRows">
+                                @foreach (var member in Model.Members)
+                                {
+                                    <tr data-member-row data-assigned="@(member.IsAssigned ? "true" : "false")"
+                                        data-search="@($"{member.FullName} {member.MembershipNumber}")">
+                                        <td>
+                                            <input class="form-check-input member-checkbox" type="checkbox" name="SelectedMemberIds"
+                                                   value="@member.MemberId" checked="@member.IsAssigned"
+                                                   aria-label="Assign @member.FullName" />
+                                        </td>
+                                        <td>@member.FullName</td>
+                                        <td>@member.MembershipNumber</td>
+                                        <td>
+                                            <span class="badge @(member.IsAssigned ? "bg-success" : "bg-secondary")"
+                                                  data-member-status>
+                                                @(member.IsAssigned ? "Assigned" : "Not Assigned")
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="noMatchingMembers" class="alert alert-info d-none">
+                        No members match your search or filter.
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Save Assignments
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const searchInput = document.getElementById("memberSearch");
+            const filterInput = document.getElementById("memberFilter");
+            const rows = Array.from(
+                document.querySelectorAll("[data-member-row]"));
+            const assignedCount = document.getElementById("assignedCount");
+            const selectedCount = document.getElementById("selectedCount");
+            const noMatching = document.getElementById("noMatchingMembers");
+            const selectVisibleButton =
+                document.getElementById("selectVisibleButton");
+
+            if (!searchInput || !filterInput) return;
+
+            function updatePage() {
+                const query = searchInput.value.trim().toLowerCase();
+                const filter = filterInput.value;
+                let visibleRows = 0;
+                let checkedCount = 0;
+
+                rows.forEach(row => {
+                    const checkbox = row.querySelector(".member-checkbox");
+                    const status = row.querySelector("[data-member-status]");
+                    const isChecked = checkbox.checked;
+                    const searchableText =
+                        (row.dataset.search || "").toLowerCase();
+
+                    if (isChecked) {
+                        checkedCount++;
+                    }
+
+                    row.dataset.assigned = isChecked ? "true" : "false";
+                    status.textContent =
+                        isChecked ? "Assigned" : "Not Assigned";
+                    status.className =
+                        "badge " + (isChecked ? "bg-success" : "bg-secondary");
+
+                    const matchesSearch = searchableText.includes(query);
+                    const matchesFilter =
+                        filter === "all" ||
+                        (filter === "assigned" && isChecked) ||
+                        (filter === "unassigned" && !isChecked);
+
+                    const visible = matchesSearch && matchesFilter;
+                    row.classList.toggle("d-none", !visible);
+
+                    if (visible) visibleRows++;
+                });
+
+                if (assignedCount) assignedCount.textContent = checkedCount;
+                if (selectedCount) selectedCount.textContent = checkedCount;
+                if (noMatching) {
+                    noMatching.classList.toggle("d-none", visibleRows > 0);
+                }
+
+                if (selectVisibleButton) {
+                    selectVisibleButton.textContent =
+                        filter === "assigned"
+                            ? "Select All Visible"
+                            : "Select All Visible";
+                }
+            }
+
+            searchInput.addEventListener("input", updatePage);
+            filterInput.addEventListener("change", updatePage);
+
+            rows.forEach(row => {
+                row.querySelector(".member-checkbox")
+                    .addEventListener("change", updatePage);
+            });
+
+            if (selectVisibleButton) {
+                selectVisibleButton.addEventListener("click", () => {
+                    rows.forEach(row => {
+                        if (!row.classList.contains("d-none")) {
+                            row.querySelector(".member-checkbox").checked = true;
+                        }
+                    });
+                    updatePage();
+                });
+            }
+
+            updatePage();
+        })();
+    </script>
+}

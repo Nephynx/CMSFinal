@@ -1,0 +1,182 @@
+
+@page
+@model ChurchOrganizationSystem.Pages.Activities.IndexModel
+
+@{
+    ViewData["Title"] = "Activities";
+    var canManageActivities = User.IsInRole("Admin") || User.IsInRole("Activity Coordinator");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>Activities</h1>
+        <p class="text-muted mb-0">
+            Manage church activities and schedules.
+        </p>
+    </div>
+
+    <div class="d-flex flex-nowrap justify-content-end gap-2 ms-auto">
+        @if (canManageActivities)
+        {
+            <a asp-page="/Activities/Create" class="btn btn-primary">Create Activity</a>
+            <a asp-page="/ActivityTypes/Index" class="btn btn-outline-primary">Activity Types</a>
+            <a asp-page="/Reports/Activities" class="btn btn-outline-primary">Activity Report</a>
+        }
+        @if (User.IsInRole("Admin") || User.IsInRole("Activity Coordinator") || User.IsInRole("Attendance Officer"))
+        {
+            <a asp-page="/Reports/Attendance" class="btn btn-outline-primary">Attendance Report</a>
+        }
+    </div>
+</div>
+
+@if (TempData["ActivityMessage"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <input type="hidden" asp-for="ViewMode" />
+    <input type="hidden" name="Month" value="@Model.CalendarMonth.ToString("yyyy-MM-dd")" />
+    <div class="col-md-4"><label class="form-label">Search</label><input asp-for="Search" class="form-control" placeholder="Activity, description, or venue" /></div>
+    <div class="col-md-2"><label class="form-label">Status</label><select asp-for="StatusFilter" class="form-select"><option value="">All</option><option>Planned</option><option>Scheduled</option><option>Ongoing</option><option>Completed</option><option>Cancelled</option></select></div>
+    <div class="col-md-2"><label class="form-label">From</label><input asp-for="From" type="date" class="form-control" /></div>
+    <div class="col-md-2"><label class="form-label">To</label><input asp-for="To" type="date" class="form-control" /></div>
+    <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary" type="submit">Filter</button><a asp-page="Index" class="btn btn-outline-secondary">Clear</a></div>
+</form>
+
+<div class="d-flex justify-content-end gap-2 mb-3">
+    <a asp-page="Index" asp-route-ViewMode="list" asp-route-Search="@Model.Search" asp-route-StatusFilter="@Model.StatusFilter" asp-route-From="@Model.From?.ToString("yyyy-MM-dd")" asp-route-To="@Model.To?.ToString("yyyy-MM-dd")" class="btn btn-sm @(Model.ViewMode == "list" ? "btn-primary" : "btn-outline-primary")">List</a>
+    <a asp-page="Index" asp-route-ViewMode="calendar" asp-route-Month="@Model.CalendarMonth.ToString("yyyy-MM-dd")" asp-route-Search="@Model.Search" asp-route-StatusFilter="@Model.StatusFilter" asp-route-From="@Model.From?.ToString("yyyy-MM-dd")" asp-route-To="@Model.To?.ToString("yyyy-MM-dd")" class="btn btn-sm @(Model.ViewMode == "calendar" ? "btn-primary" : "btn-outline-primary")">Calendar</a>
+</div>
+
+@if (Model.ViewMode == "calendar")
+{
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <a asp-page="Index" asp-route-ViewMode="calendar" asp-route-Month="@Model.CalendarMonth.AddMonths(-1).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-secondary">Previous</a>
+        <h2 class="h5 mb-0">@Model.CalendarMonth.ToString("MMMM yyyy")</h2>
+        <a asp-page="Index" asp-route-ViewMode="calendar" asp-route-Month="@Model.CalendarMonth.AddMonths(1).ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-secondary">Next</a>
+    </div>
+    <div class="calendar-grid">
+        @foreach (var weekday in new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" })
+        {
+            <strong class="calendar-heading">@weekday</strong>
+        }
+        @foreach (var day in Model.CalendarDays)
+        {
+            <div class="calendar-day @(day.IsInMonth ? "" : "outside-month")">
+                <strong>@day.Date.Day</strong>
+                @foreach (var item in day.Activities)
+                {
+                    @if (canManageActivities)
+                    {
+                        <a class="calendar-activity" asp-page="/Activities/Edit" asp-route-id="@item.ActivityId">@item.Title</a>
+                    }
+                    else
+                    {
+                        <a class="calendar-activity" asp-page="/Activities/Events" asp-route-id="@item.ActivityId">@item.Title</a>
+                    }
+                }
+            </div>
+        }
+    </div>
+}
+else
+{
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        @if (Model.Activities.Count == 0)
+        {
+            <p class="text-muted mb-0">
+                No activities have been created yet.
+                Click Create Activity to create your first activity.
+            </p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Activity</th>
+                            <th>Type</th>
+                            <th>Activity No.</th>
+                            <th>Date and Time</th>
+                            <th>Location</th>
+                            <th>Organizer</th>
+                            <th>Status</th>
+                            <th>Expected</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var activity in Model.Activities)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@activity.Title</strong>
+                                    @if (!string.IsNullOrWhiteSpace(activity.Description))
+                                    {
+                                        <div class="small text-muted">
+                                            @activity.Description
+                                        </div>
+                                    }
+                                </td>
+                                <td>@(activity.ActivityTypeName ?? "Uncategorized")</td>
+                                <td>@(activity.ActivityNumber ?? "—")</td>
+                                <td>
+                                    @activity.StartDateTime.ToString("MMM dd, yyyy")
+                                    <div class="small text-muted">
+                                        @activity.StartDateTime.ToString("hh:mm tt")
+                                    </div>
+                                    @if (activity.EndDateTime.HasValue)
+                                    {
+                                        <div class="small text-muted">
+                                            Until @activity.EndDateTime.Value.ToString("MMM dd, yyyy hh:mm tt")
+                                        </div>
+                                    }
+                                </td>
+                                <td>@(activity.Location ?? "—")</td>
+                                <td>@(activity.Organizer ?? "—")</td>
+                                <td>
+                                    <span class="badge @(activity.Status == "Scheduled"
+                                        ? "bg-primary"
+                                        : activity.Status == "Completed"
+                                            ? "bg-success"
+                                            : "bg-secondary")">
+                                        @activity.Status
+                                    </span>
+                                </td>
+                                <td>@(activity.ExpectedParticipants?.ToString() ?? "—")</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <a asp-page="/Activities/Events"
+                                           asp-route-id="@activity.ActivityId"
+                                           class="btn btn-sm btn-outline-info">
+                                            Attendance
+                                        </a>
+                                        @if (canManageActivities)
+                                        {
+                                            <a asp-page="/Activities/Edit" asp-route-id="@activity.ActivityId" class="btn btn-sm btn-outline-primary">Edit</a>
+                                            <a asp-page="/Activities/Participants" asp-route-id="@activity.ActivityId" class="btn btn-sm btn-outline-secondary">Participants</a>
+                                            <a asp-page="/Activities/Delete" asp-route-id="@activity.ActivityId" class="btn btn-sm btn-outline-danger">Delete</a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+}
+
+<style>
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(100px, 1fr)); overflow-x: auto; }
+    .calendar-heading, .calendar-day { border: 1px solid #dee2e6; padding: .5rem; }
+    .calendar-day { min-height: 110px; }
+    .outside-month { background: #f5f6f7; color: #777; }
+    .calendar-activity { display: block; margin-top: .35rem; padding: .2rem .35rem; background: #e8f3f0; border-left: 3px solid #25836d; color: #174e42; font-size: .8rem; }
+</style>

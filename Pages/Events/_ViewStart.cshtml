@@ -1,0 +1,12 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Events";
+    ViewData["ModuleDescription"] = "Create events, register participants, and record event attendance.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Events", "/Events/Index", "/Events"),
+        new ModuleLayoutTab("Create Event", "/Events/Create", "/Events/Create"),
+        new ModuleLayoutTab("Event Reports", "/Reports/Events", "/Reports/Events")
+    };
+}

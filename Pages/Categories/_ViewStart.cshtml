@@ -1,0 +1,10 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Categories";
+    ViewData["ModuleDescription"] = "Organize members into categories and maintain their assignments.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Categories", "/Categories/Index", "/Categories")
+    };
+}

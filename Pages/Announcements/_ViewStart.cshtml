@@ -1,0 +1,11 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Announcements";
+    ViewData["ModuleDescription"] = "Create and publish organization notices.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Announcements", "/Announcements/Index", "/Announcements"),
+        new ModuleLayoutTab("Create Notice", "/Announcements/Create", "/Announcements/Create")
+    };
+}

@@ -1,0 +1,34 @@
+
+@page "{id:int}"
+@model ChurchOrganizationSystem.Pages.Groups.DeleteModel
+
+@{
+    ViewData["Title"] = "Delete Group";
+}
+
+<h1>Delete Group</h1>
+
+<div class="card border-danger">
+    <div class="card-body">
+        <h4>Are you sure you want to delete this group?</h4>
+
+        <p>
+            Group: <strong>@Model.GroupName</strong>
+        </p>
+
+        <p>
+            Members currently assigned: <strong>@Model.MemberCount</strong>
+        </p>
+
+        <div class="alert alert-warning">
+            Deleting this group removes its membership assignments.
+            It does not delete the member records themselves.
+        </div>
+
+        <form method="post">
+            <button type="submit" class="btn btn-danger">
+                Yes, Delete Group
+            </button>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,337 @@
+
+@page
+@model ChurchOrganizationSystem.Pages.Groups.IndexModel
+
+@{
+    ViewData["Title"] = "Church Groups";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1>Church Groups</h1>
+        <p class="text-muted mb-0">Create groups and manage their members.</p>
+    </div>
+
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Add New Group</h5>
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="CreateGroup"
+              asp-route-groupId="@Model.SelectedGroupId">
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3"></div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="NewGroupName" class="form-label">
+                        Group Name *
+                    </label>
+                    <input asp-for="NewGroupName" class="form-control"
+                           maxlength="100" required />
+                    <span asp-validation-for="NewGroupName"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="NewGroupDescription"
+                           class="form-label">Description</label>
+                    <input asp-for="NewGroupDescription"
+                           class="form-control" maxlength="255" />
+                    <span asp-validation-for="NewGroupDescription"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="NewLeaderName" class="form-label">
+                        Group Leader
+                    </label>
+                    <select asp-for="NewLeaderName"
+                            asp-items="Model.MemberNames"
+                            class="form-select">
+                        <option value="">-- Select a member --</option>
+                    </select>
+                    <span asp-validation-for="NewLeaderName"
+                          class="text-danger"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-3">
+                Add Group
+            </button>
+        </form>
+    </div>
+</div>
+
+@if (Model.Groups.Count == 0)
+{
+    <div class="alert alert-info">
+        No groups have been created yet. Add your first group above.
+    </div>
+}
+else
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" asp-page="/Groups/Index"
+                  class="row g-3 align-items-end">
+                <div class="col-md-9">
+                    <label for="groupId" class="form-label">Select Group</label>
+                    <select id="groupId" name="groupId" class="form-select"
+                            onchange="this.form.submit()">
+                        @foreach (var group in Model.Groups)
+                        {
+                            <option value="@group.GroupId"
+                                    selected="@(group.GroupId == Model.SelectedGroupId)">
+                                @group.GroupName
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <a asp-page="/Groups/Details"
+                       asp-route-id="@Model.SelectedGroupId"
+                       class="btn btn-info w-100">
+                        View Group
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.SelectedGroup is not null)
+    {
+        <div class="card mb-4">
+            <div class="card-header d-flex flex-wrap
+                        justify-content-between align-items-center gap-2">
+                <strong class="fs-5">@Model.SelectedGroup.GroupName</strong>
+                <div class="d-flex flex-wrap justify-content-end gap-2">
+                    <a asp-page="/Groups/Edit"
+                       asp-route-id="@Model.SelectedGroup.GroupId"
+                       class="btn btn-sm btn-primary text-nowrap">
+                        Edit Group
+                    </a>
+                    <a asp-page="/Groups/Delete"
+                       asp-route-id="@Model.SelectedGroup.GroupId"
+                       class="btn btn-sm btn-danger text-nowrap">
+                        Delete Group
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <div class="small text-muted mb-1">Description</div>
+                        <div>
+                            @(string.IsNullOrWhiteSpace(Model.SelectedGroup.Description)
+                                ? "No description provided."
+                                : Model.SelectedGroup.Description)
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted mb-1">Group Leader</div>
+                        <div class="fw-semibold">
+                            @(string.IsNullOrWhiteSpace(Model.SelectedGroup.LeaderName)
+                                ? "Not assigned"
+                                : Model.SelectedGroup.LeaderName)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h5 class="mb-1">Manage Group Members</h5>
+                    <p class="text-muted small mb-0">
+                        Assign members to @Model.SelectedGroup.GroupName.
+                    </p>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="get" id="memberFilterForm"
+                      class="row g-3 align-items-end mb-3">
+                    <input type="hidden" name="groupId"
+                           value="@Model.SelectedGroup.GroupId" />
+
+                    <div class="col-md-6">
+                        <label for="memberSearch" class="form-label">
+                            Search Members
+                        </label>
+                        <input id="memberSearch" type="search"
+                               class="form-control"
+                               placeholder="Name, membership number, or contact..." />
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="assignmentFilter" class="form-label">
+                            Show
+                        </label>
+                        <select id="assignmentFilter" class="form-select">
+                            <option value="all">All Members</option>
+                            <option value="assigned">Assigned Members</option>
+                            <option value="unassigned">Not Assigned</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-label">Selection</div>
+                        <div class="border rounded px-3 py-2 bg-light">
+                            <span class="text-muted">Selected:</span>
+                            <strong id="selectedCount">@Model.AssignedCount</strong>
+                            / <span>@Model.TotalMemberCount</span>
+                        </div>
+                    </div>
+                </form>
+
+                <form method="post" asp-page-handler="SaveAssignments"
+                      asp-route-groupId="@Model.SelectedGroup.GroupId">
+                    <div class="table-responsive mb-3">
+                        <table class="table table-striped table-hover align-middle mb-0"
+                               id="membersTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 80px;">Member</th>
+                                    <th>Membership No.</th>
+                                    <th>Name</th>
+                                    <th>Contact</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.Members.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">
+                                            No members are registered yet.
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var member in Model.Members)
+                                    {
+                                        <tr class="member-row"
+                                            data-assigned="@(member.IsAssigned ? "yes" : "no")"
+                                            data-search="@($"{member.FirstName} {member.LastName} {member.MembershipNumber} {member.ContactNumber}")">
+                                            <td>
+                                                <input type="checkbox"
+                                                       class="form-check-input member-checkbox"
+                                                       name="SelectedMemberIds"
+                                                       value="@member.MemberId"
+                                                       checked="@member.IsAssigned"
+                                                       aria-label="Assign @member.FirstName @member.LastName" />
+                                            </td>
+                                            <td>@member.MembershipNumber</td>
+                                            <td>@member.FirstName @member.LastName</td>
+                                            <td>@(member.ContactNumber ?? "—")</td>
+                                            <td>
+                                                <span class="badge assignment-badge
+                                                    @(member.IsAssigned
+                                                        ? "bg-success" : "bg-secondary")">
+                                                    @(member.IsAssigned
+                                                        ? "Assigned" : "Not Assigned")
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            Save Group Membership
+                        </button>
+                        <a asp-page="/Groups/Index"
+                           asp-route-groupId="@Model.SelectedGroup.GroupId"
+                           class="btn btn-secondary">
+                            Reset Unsaved Changes
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const searchBox = document.getElementById("memberSearch");
+        const assignmentFilter = document.getElementById("assignmentFilter");
+        const rows = Array.from(document.querySelectorAll(".member-row"));
+        const checkboxes = Array.from(
+            document.querySelectorAll(".member-checkbox"));
+        const selectedCount = document.getElementById("selectedCount");
+
+        function updateMembers() {
+            const query = (searchBox?.value || "").toLowerCase().trim();
+            const filter = assignmentFilter?.value || "all";
+
+            rows.forEach(row => {
+                const checkbox = row.querySelector(".member-checkbox");
+                const matchesSearch =
+                    (row.dataset.search || "").toLowerCase().includes(query);
+
+                let matchesFilter = true;
+                if (filter === "assigned") {
+                    matchesFilter = checkbox.checked;
+                } else if (filter === "unassigned") {
+                    matchesFilter = !checkbox.checked;
+                }
+
+                row.style.display =
+                    matchesSearch && matchesFilter ? "" : "none";
+
+                const badge = row.querySelector(".assignment-badge");
+                if (checkbox.checked) {
+                    badge.textContent = "Assigned";
+                    badge.className = "badge assignment-badge bg-success";
+                    row.dataset.assigned = "yes";
+                } else {
+                    badge.textContent = "Not Assigned";
+                    badge.className = "badge assignment-badge bg-secondary";
+                    row.dataset.assigned = "no";
+                }
+            });
+
+            selectedCount.textContent =
+                checkboxes.filter(box => box.checked).length;
+        }
+
+        searchBox?.addEventListener("input", updateMembers);
+        assignmentFilter?.addEventListener("change", updateMembers);
+        checkboxes.forEach(box =>
+            box.addEventListener("change", updateMembers));
+
+        document.getElementById("selectVisible")?.addEventListener("click", () => {
+            rows.forEach(row => {
+                if (row.style.display !== "none") {
+                    row.querySelector(".member-checkbox").checked = true;
+                }
+            });
+            updateMembers();
+        });
+
+        document.getElementById("clearVisible")?.addEventListener("click", () => {
+            rows.forEach(row => {
+                if (row.style.display !== "none") {
+                    row.querySelector(".member-checkbox").checked = false;
+                }
+            });
+            updateMembers();
+        });
+
+        updateMembers();
+    </script>
+}

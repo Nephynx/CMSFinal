@@ -1,0 +1,47 @@
+@{
+    Layout = "/Pages/Shared/_Layout.cshtml";
+
+    var path = Context.Request.Path;
+    var profilesActive = path == "/Members"
+        || path.StartsWithSegments("/Members/Details")
+        || path.StartsWithSegments("/Members/Edit")
+        || path.StartsWithSegments("/Members/Delete")
+        || path.StartsWithSegments("/Members/Assignments");
+    var registerActive = path.StartsWithSegments("/Members/Create");
+    var typesActive = path.StartsWithSegments("/MemberTypes");
+}
+
+<div class="members-layout">
+    <div class="members-layout-heading">
+        <div>
+            <span class="members-layout-eyebrow">MEMBERSHIP WORKSPACE</span>
+            <h1>Members</h1>
+        </div>
+        <p>Manage profiles, registrations, and member types from one workspace.</p>
+    </div>
+
+    <nav class="members-navigation" aria-label="Members workspace">
+        <a asp-page="/Members/Index"
+           class="members-navigation-link @(profilesActive ? "active" : "")"
+           aria-current="@(profilesActive ? "page" : null)">
+            <span aria-hidden="true">♙</span>
+            Profiles
+        </a>
+        <a asp-page="/Members/Create"
+           class="members-navigation-link @(registerActive ? "active" : "")"
+           aria-current="@(registerActive ? "page" : null)">
+            <span aria-hidden="true">＋</span>
+            Register Member
+        </a>
+        <a asp-page="/MemberTypes/Index"
+           class="members-navigation-link @(typesActive ? "active" : "")"
+           aria-current="@(typesActive ? "page" : null)">
+            <span aria-hidden="true">≡</span>
+            Member Types
+        </a>
+    </nav>
+
+    <div class="members-layout-content">
+        @RenderBody()
+    </div>
+</div>

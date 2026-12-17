@@ -1,0 +1,14 @@
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Activities";
+    ViewData["ModuleDescription"] = "Plan activities, manage participants, and monitor attendance.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Activities", "/Activities/Index", "/Activities"),
+        new ModuleLayoutTab("Create Activity", "/Activities/Create", "/Activities/Create"),
+        new ModuleLayoutTab("Activity Types", "/ActivityTypes/Index", "/ActivityTypes"),
+        new ModuleLayoutTab("Activity Report", "/Reports/Activities", "/Reports/Activities"),
+        new ModuleLayoutTab("Attendance Report", "/Reports/Attendance", "/Reports/Attendance")
+    };
+}

@@ -1,0 +1,173 @@
+@page
+@model ChurchOrganizationSystem.Pages.Account.UsersModel
+@{
+    ViewData["Title"] = "User Accounts";
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Administration";
+    ViewData["ModuleDescription"] = "Create accounts and manage access roles.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ChurchOrganizationSystem.Pages.Shared.ModuleLayoutTab(
+            "User Accounts",
+            "/Account/Users",
+            "/Account/Users")
+    };
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div><h1>User Accounts</h1><p class="text-muted">Create accounts and manage access roles.</p></div>
+</div>
+@if (TempData["Message"] is string message) { <div class="alert alert-info">@message</div> }
+<div asp-validation-summary="All" class="text-danger mb-3"></div>
+<div class="card mb-4">
+    <div class="card-header">Create User</div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Create" class="row g-3">
+            <div class="col-md-3"><label asp-for="FullName" class="form-label">Full name</label><input asp-for="FullName" class="form-control" /></div>
+            <div class="col-md-3"><label asp-for="Username" class="form-label"></label><input asp-for="Username" class="form-control" /></div>
+            <div class="col-md-3">
+                <label asp-for="Password" class="form-label"></label>
+                <div class="password-field">
+                    <input asp-for="Password" id="newUserPassword" type="password" autocomplete="new-password" class="form-control" />
+                    <button class="password-toggle" type="button" data-toggle-password="#newUserPassword" aria-label="Show password" aria-pressed="false">Show</button>
+                </div>
+            </div>
+            <div class="col-md-2"><label asp-for="Role" class="form-label"></label>
+                <select asp-for="Role" class="form-select">
+                    @foreach (var role in ChurchOrganizationSystem.Pages.Account.UsersModel.AllowedRoles)
+                    {
+                        <option value="@role">@role</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-1 d-flex align-items-end"><button class="btn btn-primary w-100">Add</button></div>
+        </form>
+    </div>
+</div>
+<div class="table-responsive">
+<table class="table table-striped align-middle">
+    <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Update role</th><th>Account</th></tr></thead>
+    <tbody>
+    @foreach (var item in Model.Users)
+    {
+        <tr>
+            <td>@item.FullName</td><td>@item.Username</td><td>@item.Role</td>
+            <td>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge @(item.IsActive ? "bg-success" : "bg-secondary")">
+                        @(item.IsActive ? "Actived" : "Deactivated")
+                    </span>
+                    @if (Model.PreserveDemoAccounts && item.IsActive && item.IsBuiltInDemoAccount)
+                    {
+                        <span class="text-muted small">Demo account stays active</span>
+                    }
+                    else
+                    {
+                        <form method="post"
+                              asp-page-handler="Toggle"
+                              asp-route-id="@item.UserId"
+                              onsubmit="return confirm('Change this account status?');">
+                            <button class="btn btn-sm @(item.IsActive ? "btn-outline-warning" : "btn-outline-success")">
+                                @(item.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </form>
+                    }
+                </div>
+            </td>
+            <td>
+                <form method="post" asp-page-handler="UpdateRole" asp-route-id="@item.UserId" class="d-flex gap-1">
+                    <select name="role" class="form-select form-select-sm">
+                        @foreach (var role in ChurchOrganizationSystem.Pages.Account.UsersModel.AllowedRoles)
+                        {
+                            <option value="@role" selected="@(item.Role == role)">@role</option>
+                        }
+                    </select>
+                    <button class="btn btn-sm btn-outline-primary">Save</button>
+                </form>
+            </td>
+            <td>
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#editUser@(item.UserId)">
+                    Edit
+                </button>
+            </td>
+        </tr>
+
+    }
+    </tbody>
+</table>
+</div>
+
+@foreach (var item in Model.Users)
+{
+    <div class="modal fade"
+         id="editUser@(item.UserId)"
+         tabindex="-1"
+         aria-labelledby="editUserTitle@(item.UserId)"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post"
+                      asp-page-handler="Edit"
+                      asp-route-id="@item.UserId">
+                    <div class="modal-header">
+                        <h5 class="modal-title"
+                            id="editUserTitle@(item.UserId)">Edit Account</h5>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="editFullName@(item.UserId)" class="form-label">Full name</label>
+                            <input id="editFullName@(item.UserId)"
+                                   name="editFullName"
+                                   value="@item.FullName"
+                                   class="form-control"
+                                   maxlength="150"
+                                   required />
+                        </div>
+                        <div class="mb-3">
+                            <label for="editUsername@(item.UserId)" class="form-label">Username</label>
+                            <input id="editUsername@(item.UserId)"
+                                   name="editUsername"
+                                   value="@item.Username"
+                                   class="form-control"
+                                   maxlength="50"
+                                   autocomplete="username"
+                                   required />
+                        </div>
+                        <div>
+                            <label for="editPassword@(item.UserId)" class="form-label">
+                                New password
+                            </label>
+                            <div class="password-field">
+                                <input id="editPassword@(item.UserId)"
+                                       name="editPassword"
+                                       type="password"
+                                       class="form-control"
+                                       minlength="10"
+                                       autocomplete="new-password"
+                                       placeholder="Leave blank to keep current password" />
+                                <button class="password-toggle"
+                                        type="button"
+                                        data-toggle-password="#editPassword@(item.UserId)"
+                                        aria-label="Show password"
+                                        aria-pressed="false">Show</button>
+                            </div>
+                            <div class="form-text">Leave blank to keep the current password.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

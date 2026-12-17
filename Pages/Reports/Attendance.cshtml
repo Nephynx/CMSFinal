@@ -1,0 +1,114 @@
+@page
+@model ChurchOrganizationSystem.Pages.Reports.AttendanceReportModel
+@using ChurchOrganizationSystem.Pages.Shared
+@{
+    ViewData["Title"] = "Attendance Report";
+    Layout = "/Pages/Shared/_ModuleLayout.cshtml";
+    ViewData["ModuleName"] = "Activities";
+    ViewData["ModuleDescription"] = "Plan activities, manage participants, and monitor attendance.";
+    ViewData["ModuleTabs"] = new[]
+    {
+        new ModuleLayoutTab("Activities", "/Activities/Index", "/Activities"),
+        new ModuleLayoutTab("Create Activity", "/Activities/Create", "/Activities/Create"),
+        new ModuleLayoutTab("Activity Types", "/ActivityTypes/Index", "/ActivityTypes"),
+        new ModuleLayoutTab("Activity Report", "/Reports/Activities", "/Reports/Activities"),
+        new ModuleLayoutTab("Attendance Report", "/Reports/Attendance", "/Reports/Attendance")
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>Attendance Report</h1>
+        <p class="text-muted mb-0">Filter attendance by activity, member, date, group, and status.</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<form method="get" class="card card-body mb-4">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label asp-for="Search" class="form-label">Member or activity</label>
+            <input asp-for="Search" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="ActivityId" class="form-label">Activity</label>
+            <select asp-for="ActivityId" asp-items="Model.Activities" class="form-select">
+                <option value="">All activities</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="GroupId" class="form-label">Group</label>
+            <select asp-for="GroupId" asp-items="Model.Groups" class="form-select">
+                <option value="">All groups</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="Status" class="form-label">Status</label>
+            <select asp-for="Status" class="form-select">
+                <option value="">All statuses</option>
+                <option>Present</option>
+                <option>Absent</option>
+                <option>Late</option>
+                <option>Excused</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="From" class="form-label">From</label>
+            <input asp-for="From" type="date" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="To" class="form-label">To</label>
+            <input asp-for="To" type="date" class="form-control" />
+        </div>
+        <div class="col-md-3 d-flex align-items-end gap-2">
+            <button type="submit" class="btn btn-primary">Apply filters</button>
+            <a asp-page="Attendance" class="btn btn-outline-secondary">Clear</a>
+        </div>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body"><div class="text-muted">Records</div><strong class="fs-4">@Model.TotalRecords</strong></div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body"><div class="text-muted">Present</div><strong class="fs-4">@Model.PresentCount</strong></div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body"><div class="text-muted">Absent</div><strong class="fs-4">@Model.AbsentCount</strong></div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body"><div class="text-muted">Late</div><strong class="fs-4">@Model.LateCount</strong></div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body"><div class="text-muted">Rate (excused excluded)</div><strong class="fs-4">@Model.AttendanceRate.ToString("0.0")%</strong></div></div></div>
+</div>
+
+<h2 class="h4">Monthly Attendance</h2>
+<div class="table-responsive mb-4">
+    <table class="table table-striped">
+        <thead><tr><th>Month</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th><th>Rate</th></tr></thead>
+        <tbody>
+        @foreach (var month in Model.MonthlySummary)
+        {
+            <tr><td>@month.Month.ToString("MMMM yyyy")</td><td>@month.Present</td><td>@month.Absent</td><td>@month.Late</td><td>@month.Excused</td><td>@month.Rate.ToString("0.0")%</td></tr>
+        }
+        @if (Model.MonthlySummary.Count == 0)
+        {
+            <tr><td colspan="6" class="text-muted">No attendance records match these filters.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<h2 class="h4">Attendance Records</h2>
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead><tr><th>Date</th><th>Activity</th><th>Member</th><th>Membership No.</th><th>Group</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var record in Model.Records)
+        {
+            <tr><td>@record.ActivityDate.ToString("MMM d, yyyy")</td><td>@record.Activity</td><td>@record.MemberName</td><td>@record.MembershipNumber</td><td>@(string.IsNullOrEmpty(record.Groups) ? "—" : record.Groups)</td><td>@record.Status</td></tr>
+        }
+        @if (Model.Records.Count == 0)
+        {
+            <tr><td colspan="6" class="text-center text-muted">No attendance records found.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
