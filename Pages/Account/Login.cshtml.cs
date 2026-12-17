@@ -311,6 +311,12 @@ public class LoginModel : PageModel
         DemoAccounts = BuiltInDemoAccounts.ToList();
         DemoPassword = configuredPassword;
     }
+    public static bool IsBuiltInDemoAccount(string username) =>
+    BuiltInDemoAccounts.Any(account =>
+        string.Equals(
+            account.Username,
+            username,
+            StringComparison.OrdinalIgnoreCase));
 
     private async Task LoadActiveLoginAccountsAsync()
     {
