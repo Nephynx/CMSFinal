@@ -122,10 +122,10 @@ public class AttendanceReportModel : PageModel
 
         const string monthlySql = """
             SELECT CAST(DATE_TRUNC('month', a.start_datetime)::date AS DATE) AS month_start,
-                   SUM(aa.attendance_status = 'Present') AS present_count,
-                   SUM(aa.attendance_status = 'Absent') AS absent_count,
-                   SUM(aa.attendance_status = 'Late') AS late_count,
-                   SUM(aa.attendance_status = 'Excused') AS excused_count
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Present') AS present_count,
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Absent') AS absent_count,
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Late') AS late_count,
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Excused') AS excused_count
             FROM activity_attendance aa
             INNER JOIN church_activities a ON a.activity_id = aa.activity_id
             INNER JOIN members m ON m.member_id = aa.member_id

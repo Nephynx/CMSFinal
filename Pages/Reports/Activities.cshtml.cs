@@ -64,9 +64,9 @@ public class ActivitiesReportModel : PageModel
         const string sql = """
             SELECT a.title, a.activity_number, t.type_name, a.start_datetime,
                    a.organizer, a.status,
-                   SUM(aa.attendance_status = 'Present') AS present_count,
-                   SUM(aa.attendance_status = 'Absent') AS absent_count,
-                   SUM(aa.attendance_status = 'Late') AS late_count
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Present') AS present_count,
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Absent') AS absent_count,
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Late') AS late_count
             FROM church_activities a
             LEFT JOIN activity_types t ON t.activity_type_id = a.activity_type_id
             LEFT JOIN activity_attendance aa ON aa.activity_id = a.activity_id

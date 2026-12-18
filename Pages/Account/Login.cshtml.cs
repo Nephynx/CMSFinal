@@ -179,10 +179,11 @@ public class LoginModel : PageModel
         await using var transaction = await connection.BeginTransactionAsync();
 
         const string sql = """
-            INSERT IGNORE INTO users
+            INSERT INTO users
                 (username, full_name, password_hash, role, is_active, created_at)
             VALUES
-                (@username, @fullName, @passwordHash, @role, TRUE, CURRENT_TIMESTAMP);
+                (@username, @fullName, @passwordHash, @role, TRUE, CURRENT_TIMESTAMP)
+            ON CONFLICT (username) DO NOTHING;
             """;
 
         var hasher = new PasswordHasher<LoginModel>();

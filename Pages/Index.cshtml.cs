@@ -146,8 +146,8 @@ public class IndexModel : PageModel
 
         const string attendanceSql = """
             SELECT CAST(DATE_TRUNC('month', a.start_datetime)::date AS DATE) AS month_start,
-                   SUM(aa.attendance_status = 'Present') AS attended,
-                   SUM(aa.attendance_status IN ('Present','Absent','Late')) AS eligible
+                   COUNT(*) FILTER (WHERE aa.attendance_status = 'Present') AS attended,
+                   COUNT(*) FILTER (WHERE aa.attendance_status IN ('Present','Absent','Late')) AS eligible
             FROM activity_attendance aa
             INNER JOIN church_activities a ON a.activity_id = aa.activity_id
             WHERE a.start_datetime >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '5 months')::date
@@ -159,7 +159,7 @@ public class IndexModel : PageModel
 
         const string activityAttendanceSql = """
             SELECT a.title,
-                   SUM(aa.attendance_status IN ('Present','Late')) AS attended
+                   COUNT(*) FILTER (WHERE aa.attendance_status IN ('Present','Late')) AS attended
             FROM church_activities a
             INNER JOIN activity_attendance aa ON aa.activity_id = a.activity_id
             WHERE a.status <> 'Cancelled'

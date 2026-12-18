@@ -53,9 +53,9 @@ public class EventsModel : PageModel
 
         const string totalsSql = """
             SELECT COUNT(*) AS total_events,
-                   SUM(status='Scheduled') AS scheduled_events,
-                   SUM(status='Completed') AS completed_events,
-                   SUM(status='Cancelled') AS cancelled_events
+                   COUNT(*) FILTER (WHERE status='Scheduled') AS scheduled_events,
+                   COUNT(*) FILTER (WHERE status='Completed') AS completed_events,
+                   COUNT(*) FILTER (WHERE status='Cancelled') AS cancelled_events
             FROM church_events
             WHERE (@fromDate IS NULL OR DATE(start_datetime) >= @fromDate)
               AND (@toDate IS NULL OR DATE(start_datetime) <= @toDate);
@@ -76,10 +76,10 @@ public class EventsModel : PageModel
 
         const string rowsSql = """
             SELECT e.event_id, e.title, e.start_datetime, e.status,
-                   SUM(p.attendance_status='Registered') AS registered_count,
-                   SUM(p.attendance_status='Present') AS present_count,
-                   SUM(p.attendance_status='Absent') AS absent_count,
-                   SUM(p.attendance_status='Cancelled') AS cancelled_count
+                   COUNT(*) FILTER (WHERE p.attendance_status='Registered') AS registered_count,
+                   COUNT(*) FILTER (WHERE p.attendance_status='Present') AS present_count,
+                   COUNT(*) FILTER (WHERE p.attendance_status='Absent') AS absent_count,
+                   COUNT(*) FILTER (WHERE p.attendance_status='Cancelled') AS cancelled_count
             FROM church_events e
             LEFT JOIN event_participants p ON p.event_id=e.event_id
             WHERE (@fromDate IS NULL OR DATE(e.start_datetime) >= @fromDate)
